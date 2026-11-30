@@ -1,6 +1,6 @@
 module github.com/wfaler/rig
 
-go 1.26.1
+go 1.27.4
 
 require (
 	github.com/containerd/errdefs v1.0.0
