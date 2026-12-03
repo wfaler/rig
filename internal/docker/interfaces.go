@@ -103,4 +103,11 @@ type ContainerConfig struct {
 	// recorded as EnvUsernsMode so a change can be detected. Resolve it with
 	// DesiredUsernsMode.
 	UsernsMode string
+
+	// Mounts are the extra bind mounts, bound after the built-in ones in
+	// order, "source:target" (":ro" for read-only), with the same user
+	// mapping as /workspace. Their sources must already exist (see
+	// CheckMountSources). The full list, /workspace first, is recorded as
+	// EnvMounts.
+	Mounts []Mount
 }

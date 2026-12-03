@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"syscall"
 
@@ -57,6 +59,13 @@ func runSession(command []string) (err error) {
 
 	// Expand environment variables
 	cfg.ExpandEnvVars()
+
+	// Resolve the extra mounts and check their sources before anything is
+	// built or created: rig never creates a missing source.
+	mounts, err := prepareMounts(cfg, cwd, runtime.GOOS, os.Stdout)
+	if err != nil {
+		return err
+	}
 
 	// Use configured shell if no command specified
 	if len(command) == 0 {
@@ -192,6 +201,20 @@ func runSession(command []string) (err error) {
 		if err != nil {
 			return fmt.Errorf("inspecting userns env: %w", err)
 		}
+		// The mounts are fixed at create time too; containers made before
+		// RIG_MOUNTS existed count as having only /workspace.
+		recordedMounts, err := dockerClient.GetContainerEnvValue(ctx, containerID, docker.EnvMounts)
+		if err != nil {
+			return fmt.Errorf("inspecting mounts env: %w", err)
+		}
+		existingMounts, err := docker.RecordedMounts(recordedMounts, cwd)
+		if err != nil {
+			return err
+		}
+		desiredMounts, err := docker.MountsEnvValue(cwd, mounts)
+		if err != nil {
+			return err
+		}
 		desiredProxyPort := ""
 		if herdrProxyPort != 0 {
 			desiredProxyPort = strconv.Itoa(herdrProxyPort)
@@ -204,6 +227,7 @@ func runSession(command []string) (err error) {
 				HerdrProxyPort: existingProxyPort,
 				DockerSocket:   existingDockerSocket,
 				UsernsMode:     existingUsernsMode,
+				Mounts:         existingMounts,
 			},
 			docker.ContainerState{
 				ImageID:        desiredImageID,
@@ -211,6 +235,7 @@ func runSession(command []string) (err error) {
 				HerdrProxyPort: desiredProxyPort,
 				DockerSocket:   hostDockerSocket,
 				UsernsMode:     usernsMode,
+				Mounts:         desiredMounts,
 			},
 		)
 
@@ -257,6 +282,7 @@ func runSession(command []string) (err error) {
 		HerdrSocketHostPath:  herdrSocket,
 		HerdrProxyPort:       herdrProxyPort,
 		UsernsMode:           usernsMode,
+		Mounts:               mounts,
 	})
 	if err != nil {
 		return fmt.Errorf("creating container: %w", err)
@@ -274,6 +300,38 @@ func runSession(command []string) (err error) {
 	}
 
 	return nil
+}
+
+// prepareMounts resolves and checks the config's mounts (see resolveMounts)
+// and writes the notes rig up prints for them on goos to out.
+func prepareMounts(cfg *config.Config, projectDir, goos string, out io.Writer) ([]docker.Mount, error) {
+	mounts, err := resolveMounts(cfg, projectDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, note := range docker.DarwinMountNotes(goos, mounts) {
+		if _, err := fmt.Fprintln(out, note); err != nil {
+			return nil, fmt.Errorf("writing mount note: %w", err)
+		}
+	}
+	return mounts, nil
+}
+
+// resolveMounts expands the config's mounts for the host and checks that
+// every source exists, returning them in the engine's form.
+func resolveMounts(cfg *config.Config, projectDir string) ([]docker.Mount, error) {
+	resolved, err := cfg.ResolveMounts(projectDir)
+	if err != nil {
+		return nil, fmt.Errorf("invalid config: %w", err)
+	}
+	mounts := make([]docker.Mount, 0, len(resolved))
+	for _, m := range resolved {
+		mounts = append(mounts, docker.Mount{Source: m.Source, Target: m.Target, Mode: m.Mode})
+	}
+	if err := docker.CheckMountSources(mounts); err != nil {
+		return nil, fmt.Errorf("invalid config: %w", err)
+	}
+	return mounts, nil
 }
 
 // maybeReexecForHerdr re-executes the current rig process with HERDR_AGENT set

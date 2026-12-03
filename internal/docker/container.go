@@ -45,7 +45,7 @@ func (c *Client) CreateContainer(ctx context.Context, cfg ContainerConfig) (stri
 	}
 
 	// Build environment slice
-	envSlice := make([]string, 0, len(cfg.Env)+2)
+	envSlice := make([]string, 0, len(cfg.Env)+4)
 	for k, v := range cfg.Env {
 		envSlice = append(envSlice, fmt.Sprintf("%s=%s", k, v))
 	}
@@ -62,6 +62,13 @@ func (c *Client) CreateContainer(ctx context.Context, cfg ContainerConfig) (stri
 	if cfg.UsernsMode != "" {
 		envSlice = append(envSlice, fmt.Sprintf("%s=%s", EnvUsernsMode, cfg.UsernsMode))
 	}
+	// Tell tools in the container what is mounted, and record it so a
+	// change in mounts can be detected.
+	mountsValue, err := MountsEnvValue(cfg.WorkDir, cfg.Mounts)
+	if err != nil {
+		return "", err
+	}
+	envSlice = append(envSlice, fmt.Sprintf("%s=%s", EnvMounts, mountsValue))
 
 	// Container configuration
 	containerCfg := &container.Config{
@@ -92,6 +99,8 @@ func (c *Client) CreateContainer(ctx context.Context, cfg ContainerConfig) (stri
 	if cfg.HerdrSocketHostPath != "" {
 		binds = append(binds, fmt.Sprintf("%s:%s", cfg.HerdrSocketHostPath, herdr.ContainerSocketPath))
 	}
+	// The extra mounts from .rig.yml come after the built-in ones.
+	binds = append(binds, MountBinds(cfg.Mounts)...)
 
 	// Host configuration with mounts
 	hostCfg := &container.HostConfig{

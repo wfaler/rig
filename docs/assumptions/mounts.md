@@ -81,4 +81,42 @@ Reference: /discipline:working, "Deciding, assuming, asking". -->
   - [ ] Other:
   <!-- review: {"file": "internal/config/mounts.go", "lens": "behaviour", "title": "A misspelt key in a mount entry is silently ignored, so a mount meant to be read-only becomes rw", "unit": "config"} -->
 
+- [ ] **A12. Should a mount source or target containing ':' be refused?** — built (task mounts/03 · internal/docker/mounts.go checkMountSources; docs/decisions/2026-12-03-extra-mounts-use-the-binds-string-syntax-and-their-own-docke.md)
+  Task mounts/02 left this to this task (A9). Commas are fine in Binds and are not refused.
+  - [x] Refuse it at the rig up source check with an error naming the entry, since the Binds syntax splits on ':' (built) _(recommended, built)_
+  - [ ] Switch to the typed HostConfig.Mounts API, which allows ':'
+  - [ ] Don't refuse it and let the engine fail or misread the bind
+  - [ ] Other:
+
+- [ ] **A13. What counts as an existing source: only a regular file or folder, or any path that exists?** — built (task mounts/03 · internal/docker/mounts.go checkMountSources)
+  The brief says "(file or folder)". Refusing sockets would block mounts such as an agent socket, which can be useful on Linux.
+  - [x] Any existing path, with symlinks followed (a dangling symlink counts as missing) (built) _(recommended, built)_
+  - [ ] Only regular files and folders; refuse sockets, devices and fifos
+  - [ ] Other:
+
+- [ ] **A14. How is the mounts recreate reason shown?** — built (task mounts/03 · internal/docker/mounts.go describeMounts; internal/docker/state.go)
+  The raw JSON is long and hard to read. This form shows source, target and mode changes.
+  - [x] mounts: <old> -> <new>, each side as source:target[:ro] entries joined by ', ', /workspace included (built) _(recommended, built)_
+  - [ ] The raw RIG_MOUNTS JSON on each side
+  - [ ] Only the targets that were added or removed
+  - [ ] Other:
+
+- [ ] **A15. What happens to a container whose RIG_MOUNTS value can't be parsed?** — built (task mounts/03 · internal/docker/mounts.go RecordedMounts)
+  Only rig writes this value, so a bad value means something unexpected; recreating is the safe choice.
+  - [x] It is recreated (the value is compared as it is, so it never matches) (built) _(recommended, built)_
+  - [ ] Treat it like a missing value, as if only /workspace were mounted
+  - [ ] Other:
+
+- [ ] **A16. In the integration test, which user creates the file whose owner is checked on engines without keep-id (rootful Docker)?** — built (task mounts/03 · internal/docker/container_integration_test.go startMountsContainer)
+  The test also checks that the mount maps users the same way /workspace does.
+  - [x] Run the in-container command as the host uid:gid, the way the rig image's developer user matches the host uid by convention; under keep-id use the container's default user (built) _(recommended, built)_
+  - [ ] Always use the container's default user (root in debian-slim, so the test fails on rootful Docker)
+  - [ ] Other:
+
+- [ ] **A17. What counts as a native Linux engine for the flock and inotify tests?** — built (task mounts/03 · internal/docker/mounts_host_linux_integration_test.go requireNativeLinuxEngine)
+  The brief makes only inotify Linux-native, but flock across a VM file share isn't guaranteed either, which is what the macOS note says.
+  - [x] The engine reports the same kernel release as /proc/sys/kernel/osrelease; flock is skipped too when it doesn't (built) _(recommended, built)_
+  - [ ] Check only GOOS == linux
+  - [ ] Other:
+
 ## Settled

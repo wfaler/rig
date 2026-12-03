@@ -118,6 +118,34 @@ mounts:
   `TestMountValidation`, `TestResolveMounts*`, `TestParseMountsNeverPanics`); the reserved paths are
   pinned to the ones the container setup uses by `internal/config/reserved_paths_test.go`.
 
+#### In the container
+
+- **Source check** (`rig up`, before the image is built or any container is made): every resolved
+  source must exist on the host, as a file or a folder (symlinks followed). A missing one fails with
+  `mounts[<index>] (source "<expanded source>", target "<target>"): source <path> does not exist on the
+  host (rig does not create it)`; rig never creates a source. A source or target containing `:` is
+  refused here too ("source cannot contain ':'"), since the engine's bind syntax cannot carry it.
+- **Binds:** each mount is bound after the built-in ones (project, engine socket, herdr socket), in
+  order, as `source:target`, with `:ro` appended for `ro`. The user mapping is the one `/workspace`
+  gets (keep-id under rootless Podman), so a file the container writes in an `rw` mount is owned by the
+  host user.
+- **`RIG_MOUNTS`:** container env set at create, a compact JSON array (HTML characters not escaped)
+  of `{"source","target","mode"}` objects: `/workspace` first, then the mounts in order. Example:
+  `[{"source":"/home/me/proj","target":"/workspace","mode":"rw"},{"source":"/home/me/Vaults/Work","target":"/vault","mode":"ro"}]`.
+- **Recreation:** mounts are fixed at create time. `RecreateReasons` compares the `RIG_MOUNTS` read back
+  from the existing container with the desired value; any difference (a mount added, removed,
+  reordered, or its source or mode changed) recreates the container, with the reason
+  `mounts: <old> -> <new>`, each side as `source:target[:ro]` entries joined by `, `. A container
+  without `RIG_MOUNTS` (made by an older rig) counts as having only `/workspace` from the project
+  directory, so it is not recreated when there are no mounts.
+- **macOS note:** on `darwin`, `rig up` prints one line per `rw` mount, before building:
+  `note: <target>: file locks and change notifications across the VM file share aren't guaranteed`.
+- On a native Linux engine a `flock` taken on the host blocks the same `flock` in the container and
+  the reverse, and an inotify watch on the host sees the container's writes.
+- Tests: `internal/docker/mounts_test.go`, `internal/docker/state_test.go`
+  (`TestRecreateReasonsMounts`), `internal/docker/container_integration_test.go` (`TestMount*`, real
+  engine).
+
 ## 4. Architecture
 
 See the layout in `CLAUDE.md` and the [Rig PRD](prd/rig-product-requirements.md) "Core Capabilities".

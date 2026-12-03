@@ -1,13 +1,18 @@
 ---
 title: 'Mounts in the container: binds, source check, RIG_MOUNTS, recreate reason, macOS note'
 proposal: docs/proposals/mounts.md
-status: ready                # draft | ready | building | built | blocked | dropped
+status: built                # draft | ready | building | built | blocked | dropped
 owns: [internal/docker/, cmd/session.go] # the paths this task changes; nobody else edits them meanwhile
 depends-on: [mounts/01, mounts/02] # task ids (<proposal>/<NN>) that must be done first
 exclusive: no                # yes: runs alone (renames across the code, dependency upgrades)
 spec: [3.1 Mounts]           # the docs/SPEC.md section(s)
 acceptance: [internal/docker/container_integration_test.go, internal/docker/state_test.go] # the tests or spec rules that show it works
 tracker:                     # the issue in the team's tracker, if any (e.g. LIN-412)
+started: '2026-12-03T11:30:29.572Z'
+base: 1ecf0c7684750d43357ce1443c48a555d612caa7
+built: '2026-12-03T11:40:04.449Z'
+units: [cli, docker]
+blocked-by:
 ---
 
 ## Brief
@@ -24,3 +29,10 @@ Build step 3, design §3.2 "Container", "RIG_MOUNTS", "macOS note". In `cmd/sess
 
 <!-- Filled in while building: conventions taken without asking, and each assumption made where the
 spec was silent (its item in docs/assumptions/), so they can be confirmed or changed. -->
+
+- The engine side has its own `docker.Mount` type (config's tests import `internal/docker`, so docker
+  cannot import config); `cmd/session.go` converts the resolved list.
+- Assumptions (reported to the workflow): a source or target containing `:` is refused at the source
+  check; any existing path counts as a source (symlinks followed, sockets not refused); the recreate
+  reason shows each side as `source:target[:ro]` entries; an unreadable `RIG_MOUNTS` value recreates;
+  the integration tests run as the host uid when the engine has no keep-id mapping.

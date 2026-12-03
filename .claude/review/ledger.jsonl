@@ -68,3 +68,15 @@
 {"at": 1796297386272, "hash": "21d36672574fe6ac", "lens": "architecture", "unit": "config"}
 {"at": 1796297386272, "hash": "21d36672574fe6ac", "lens": "duplication", "unit": "config"}
 {"at": 1796297386272, "hash": "21d36672574fe6ac", "lens": "simplicity", "unit": "config"}
+{"at": 1796298354360, "hash": "db9da92de25ce26b", "lens": "security", "unit": "docker"}
+{"at": 1796298354360, "hash": "db9da92de25ce26b", "lens": "behaviour", "unit": "docker"}
+{"at": 1796298354360, "hash": "db9da92de25ce26b", "lens": "tests", "unit": "docker"}
+{"at": 1796298354360, "hash": "db9da92de25ce26b", "lens": "architecture", "unit": "docker"}
+{"at": 1796298354360, "hash": "db9da92de25ce26b", "lens": "duplication", "unit": "docker"}
+{"at": 1796298354360, "hash": "db9da92de25ce26b", "lens": "simplicity", "unit": "docker"}
+{"at": 1796298354360, "hash": "780b3ee4a4cbe85f", "lens": "security", "unit": "cli"}
+{"at": 1796298354360, "hash": "780b3ee4a4cbe85f", "lens": "behaviour", "unit": "cli"}
+{"at": 1796298354360, "hash": "780b3ee4a4cbe85f", "lens": "tests", "unit": "cli"}
+{"at": 1796298354360, "hash": "780b3ee4a4cbe85f", "lens": "architecture", "unit": "cli"}
+{"at": 1796298354360, "hash": "780b3ee4a4cbe85f", "lens": "duplication", "unit": "cli"}
+{"at": 1796298354360, "hash": "780b3ee4a4cbe85f", "lens": "simplicity", "unit": "cli"}
