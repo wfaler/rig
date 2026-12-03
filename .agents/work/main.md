@@ -10,9 +10,10 @@ owns: []
 
 ## Continuation point (start here)
 
-Nothing in progress. Setup, its follow-ups and the first review (docker, cli, dependencies: 0 findings,
-2026-12-03) are committed; 7 commits await the user's push. Next: whatever the user asks; the open
-proposal is `docs/proposals/mounts.md` (not yet accepted).
+Nothing in progress. `docs/proposals/mounts.md` was rewritten into a buildable proposal (2026-12-03):
+10 build steps, 5 questions (§Q) for the user. Next: the user answers §Q and sets `status: accepted`;
+then create the tasks from §6 (`discipline tasks new --proposal mounts ...` with the owns/depends
+columns) and run `/discipline:build-loop`.
 
 ## In progress
 
