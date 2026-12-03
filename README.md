@@ -96,7 +96,7 @@ languages:
       yarn: true
       pnpm: "8.15"       # specify version
   python:
-    version: "3.12"
+    version: "3.15"
     build_systems:
       poetry: "1.8.0"
       pip: true
@@ -136,8 +136,8 @@ neovim:
 | Language | Versions | Build Systems |
 |----------|----------|---------------|
 | **Node** | lts, latest, specific (e.g., "20") | npm, yarn, pnpm |
-| **Python** | latest, specific (e.g., "3.12") | pip, poetry, pipenv, uv |
-| **Go** | latest, specific (e.g., "1.22") | built-in |
+| **Python** | latest, specific (e.g., "3.15") | pip, poetry, pipenv, uv |
+| **Go** | latest, specific (e.g., "1.27") | built-in |
 | **Java/Kotlin/Scala** | latest, specific (e.g., "21") | gradle, maven, sbt, ant |
 | **Rust** | latest, specific (e.g., "1.75") | cargo |
 | **Ruby** | latest, specific (e.g., "3.3") | bundler, gem |

@@ -23,7 +23,7 @@ The discipline setup (decision of 2026-12-03).
 
 ## State
 
-- **Done on this branch:** discipline 0.6.0 set up (see docs/decisions/2026-12-03-working-method-set-up-with-discipline-0-6-0.md); 36 lint issues fixed; otel bumped to 1.47.0; integration tests pass inside rig containers; Python in `.rig.yml`.
+- **Done on this branch:** discipline 0.6.0 set up (see docs/decisions/2026-12-03-working-method-set-up-with-discipline-0-6-0.md); 36 lint issues fixed; otel bumped to 1.47.0; integration tests pass inside rig containers; Python in `.rig.yml`; `rig init` template examples moved to Go 1.27 / Python 3.15 (latest mainline, user request 2026-12-03).
 - **Uncommitted:** nothing.
 - **Open questions (this branch only):** none.
 

@@ -35,7 +35,7 @@ languages:
   #     yarn: true             # "true" or "latest" for latest version
   #     pnpm: "8.15"           # or specify a version
   # python:
-  #   version: "3.12"
+  #   version: "3.15"
   #   build_systems:
   #     poetry: "1.8.0"
   #     uv: true               # or specify version like "0.6.0"
@@ -47,7 +47,7 @@ languages:
   #     maven: true
   #     sbt: "1.9.8"
   # go:
-  #   version: "1.22"
+  #   version: "1.27"
   # rust:
   #   version: "latest"
   # ruby:
