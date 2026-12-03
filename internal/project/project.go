@@ -1,3 +1,4 @@
+// Package project provides project-level utilities: naming and hashing.
 package project
 
 import (

@@ -13,9 +13,9 @@ const (
 	// upgrades it along with the language runtimes.
 	neovimInstall = "mise use --global neovim@latest"
 
-	// nvimInitScriptFile is the pre-initialisation helper's name in the build
-	// context, and NvimInitScriptPath is where it is installed in the image.
+	// nvimInitScriptFile is the pre-initialisation helper's name in the build context.
 	nvimInitScriptFile = "rig-nvim-init.lua"
+	// NvimInitScriptPath is where the pre-initialisation helper is installed in the image.
 	NvimInitScriptPath = "/usr/local/share/rig/rig-nvim-init.lua"
 
 	// NvimConfigCheckout is where the Neovim config repository is cloned;

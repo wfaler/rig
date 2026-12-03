@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -31,7 +32,7 @@ func init() {
 	rootCmd.AddCommand(downCmd)
 }
 
-func runDown(cmd *cobra.Command, args []string) error {
+func runDown(_ *cobra.Command, args []string) (err error) {
 	ctx := context.Background()
 
 	var projectName string
@@ -54,7 +55,7 @@ func runDown(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("creating docker client: %w", err)
 	}
-	defer dockerClient.Close()
+	defer func() { err = errors.Join(err, dockerClient.Close()) }()
 
 	// Find existing container
 	containerID, err := dockerClient.FindContainer(ctx, containerName)

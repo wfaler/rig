@@ -175,7 +175,7 @@ func TestIsUsableSocket(t *testing.T) {
 	sockPath := filepath.Join(dir, "engine.sock")
 	listener, err := net.Listen("unix", sockPath)
 	require.NoError(t, err)
-	defer listener.Close()
+	t.Cleanup(func() { assert.NoError(t, listener.Close()) })
 
 	regularFile := filepath.Join(dir, "not-a-socket")
 	require.NoError(t, os.WriteFile(regularFile, []byte("x"), 0o600))
@@ -220,7 +220,7 @@ func TestIsUsableSocketUnreadableParentDirectory(t *testing.T) {
 	sockPath := filepath.Join(private, "engine.sock")
 	listener, err := net.Listen("unix", sockPath)
 	require.NoError(t, err)
-	defer listener.Close()
+	t.Cleanup(func() { assert.NoError(t, listener.Close()) })
 
 	link := filepath.Join(dir, "docker.sock")
 	require.NoError(t, os.Symlink(sockPath, link))

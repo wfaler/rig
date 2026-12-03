@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -28,7 +29,7 @@ func init() {
 	rootCmd.AddCommand(destroyCmd)
 }
 
-func runDestroy(cmd *cobra.Command, args []string) error {
+func runDestroy(_ *cobra.Command, args []string) (err error) {
 	ctx := context.Background()
 
 	var projectName string
@@ -52,7 +53,7 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("creating docker client: %w", err)
 	}
-	defer dockerClient.Close()
+	defer func() { err = errors.Join(err, dockerClient.Close()) }()
 
 	// Find and remove container
 	containerID, err := dockerClient.FindContainer(ctx, containerName)

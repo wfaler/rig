@@ -13,7 +13,7 @@ If the container doesn't exist, it will be created from the .rig.yml configurati
 If the configuration has changed, the container will be rebuilt.
 If the container is stopped, it will be started.
 If the container is already running, it will attach to it.`,
-	RunE: func(cmd *cobra.Command, args []string) error {
+	RunE: func(_ *cobra.Command, _ []string) error {
 		return runSession(nil) // Uses configured shell from .rig.yml
 	},
 }

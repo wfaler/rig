@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,7 +30,7 @@ func init() {
 	rootCmd.AddCommand(rebuildCmd)
 }
 
-func runRebuild(cmd *cobra.Command, args []string) error {
+func runRebuild(_ *cobra.Command, _ []string) (err error) {
 	ctx := context.Background()
 
 	// Get current working directory
@@ -68,7 +69,7 @@ func runRebuild(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("creating docker client: %w", err)
 	}
-	defer dockerClient.Close()
+	defer func() { err = errors.Join(err, dockerClient.Close()) }()
 
 	// Remove existing container
 	containerID, err := dockerClient.FindContainer(ctx, containerName)

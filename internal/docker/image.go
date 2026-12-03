@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -54,7 +55,7 @@ func tagMatchesImageName(tag, imageName string) bool {
 }
 
 // BuildImage builds a Docker image from a Dockerfile string and optional extra files
-func (c *Client) BuildImage(ctx context.Context, dockerfile string, imageRef string, extraFiles map[string][]byte) error {
+func (c *Client) BuildImage(ctx context.Context, dockerfile string, imageRef string, extraFiles map[string][]byte) (err error) {
 	// Create tar archive with Dockerfile and extra files in memory
 	tarBuf, err := createDockerfileTar(dockerfile, extraFiles)
 	if err != nil {
@@ -71,7 +72,7 @@ func (c *Client) BuildImage(ctx context.Context, dockerfile string, imageRef str
 	if err != nil {
 		return fmt.Errorf("starting image build: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { err = errors.Join(err, resp.Body.Close()) }()
 
 	// Stream build output to stdout
 	if err := streamBuildOutput(resp.Body); err != nil {
@@ -147,7 +148,9 @@ func streamBuildOutput(reader io.Reader) error {
 		}
 
 		if msg.Stream != "" {
-			fmt.Fprint(os.Stdout, msg.Stream)
+			if _, err := fmt.Fprint(os.Stdout, msg.Stream); err != nil {
+				return fmt.Errorf("writing build output: %w", err)
+			}
 		}
 	}
 

@@ -1,3 +1,4 @@
+// Package cmd holds rig's Cobra commands.
 package cmd
 
 import (

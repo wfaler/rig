@@ -8,9 +8,9 @@ import "context"
 // correct --cwd).
 const EnvHostWorkdir = "RIG_HOST_WORKDIR"
 
-// DockerClient defines the interface for Docker operations
+// Engine defines the interface for Docker operations
 // This interface enables mocking for testing
-type DockerClient interface {
+type Engine interface {
 	// Ping verifies Docker daemon is reachable
 	Ping(ctx context.Context) error
 

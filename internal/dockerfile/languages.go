@@ -31,7 +31,8 @@ func GenerateLanguageInstall(lang string, cfg config.LanguageConfig) string {
 	}
 }
 
-// GenerateBuildSystemInstall returns the Dockerfile RUN commands for installing a build system
+// GenerateBuildSystemInstall returns the Dockerfile RUN commands for installing a build system.
+//
 // Deprecated: Use GenerateBuildSystemsInstall for multiple build systems support
 func GenerateBuildSystemInstall(lang string, cfg config.LanguageConfig) string {
 	return GenerateBuildSystemsInstall(lang, cfg)
@@ -77,9 +78,10 @@ func generateSingleBuildSystemInstall(lang, buildSystem, version string) string 
 func installWithMise(lang, version string) string {
 	// Map version aliases
 	miseVersion := version
-	if version == "latest" {
+	switch version {
+	case "latest":
 		miseVersion = "latest"
-	} else if version == "lts" {
+	case "lts":
 		// Mise uses "lts" for Node, but for others we use latest
 		if lang == "node" {
 			miseVersion = "lts"

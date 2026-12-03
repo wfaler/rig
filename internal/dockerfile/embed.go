@@ -1,3 +1,4 @@
+// Package dockerfile generates the image's Dockerfile and in-image scripts from the config.
 package dockerfile
 
 import (
@@ -26,7 +27,7 @@ var nvimInitScript string
 //go:embed scripts/rig-update.sh.tmpl
 var updateScriptTemplate string
 
-// MarkdownServerScript returns the server JS with CSS and client JS injected.
+// GetMarkdownServerScript returns the server JS with CSS and client JS injected.
 func GetMarkdownServerScript() string {
 	// Escape the CSS and client JS for embedding as JS string literals
 	cssEscaped := escapeForJSString(markdownCSS)

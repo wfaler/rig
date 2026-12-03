@@ -78,7 +78,7 @@ func TestStartProxy(t *testing.T) {
 		for i := 0; i < 3; i++ {
 			conn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
 			require.NoError(t, err)
-			_, err = conn.Write([]byte(fmt.Sprintf("req%d\n", i)))
+			_, err = fmt.Fprintf(conn, "req%d\n", i)
 			require.NoError(t, err)
 			line, err := bufio.NewReader(conn).ReadString('\n')
 			require.NoError(t, err)

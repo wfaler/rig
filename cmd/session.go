@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,7 +20,7 @@ const configFileName = ".rig.yml"
 
 // runSession handles the complete flow of loading config, building image,
 // creating container, and attaching to run a command
-func runSession(command []string) error {
+func runSession(command []string) (err error) {
 	ctx := context.Background()
 
 	// Get current working directory
@@ -76,7 +77,7 @@ func runSession(command []string) error {
 	if err != nil {
 		return fmt.Errorf("creating docker client: %w", err)
 	}
-	defer dockerClient.Close()
+	defer func() { err = errors.Join(err, dockerClient.Close()) }()
 
 	// Check if image exists
 	imageExists, err := dockerClient.ImageExists(ctx, imageRef)

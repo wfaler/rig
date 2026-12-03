@@ -1,3 +1,4 @@
+// Package config parses and validates .rig.yml.
 package config
 
 import (

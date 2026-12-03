@@ -49,16 +49,14 @@ func TestConfigPath(t *testing.T) {
 
 func TestConfigExists(t *testing.T) {
 	// Create temp directory
-	tmpDir, err := os.MkdirTemp("", "rig-test-*")
-	require.NoError(t, err)
-	defer os.RemoveAll(tmpDir)
+	tmpDir := t.TempDir()
 
 	// Initially config should not exist
 	assert.False(t, ConfigExists(tmpDir))
 
 	// Create config file
 	configPath := filepath.Join(tmpDir, ConfigFileName)
-	err = os.WriteFile(configPath, []byte("languages: {}"), 0644)
+	err := os.WriteFile(configPath, []byte("languages: {}"), 0644)
 	require.NoError(t, err)
 
 	// Now config should exist
@@ -95,13 +93,11 @@ func TestComputeHash(t *testing.T) {
 
 func TestComputeConfigHash(t *testing.T) {
 	// Create temp file
-	tmpDir, err := os.MkdirTemp("", "rig-test-*")
-	require.NoError(t, err)
-	defer os.RemoveAll(tmpDir)
+	tmpDir := t.TempDir()
 
 	configPath := filepath.Join(tmpDir, ConfigFileName)
 	content := []byte("languages:\n  node:\n    version: lts\n")
-	err = os.WriteFile(configPath, content, 0644)
+	err := os.WriteFile(configPath, content, 0644)
 	require.NoError(t, err)
 
 	hash, err := ComputeConfigHash(configPath)

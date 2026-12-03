@@ -1,7 +1,6 @@
 package config
 
 import (
-	"os"
 	"strings"
 	"testing"
 
@@ -249,8 +248,7 @@ func TestConfigValidation(t *testing.T) {
 
 func TestExpandEnvVars(t *testing.T) {
 	// Set test environment variable
-	os.Setenv("TEST_API_KEY", "secret-value")
-	defer os.Unsetenv("TEST_API_KEY")
+	t.Setenv("TEST_API_KEY", "secret-value")
 
 	cfg := &Config{
 		Env: map[string]string{

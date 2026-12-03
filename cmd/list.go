@@ -2,9 +2,10 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"text/tabwriter"
 	"os"
+	"text/tabwriter"
 
 	"github.com/spf13/cobra"
 	"github.com/wfaler/rig/internal/docker"
@@ -24,7 +25,7 @@ func init() {
 	rootCmd.AddCommand(listCmd)
 }
 
-func runList(cmd *cobra.Command, args []string) error {
+func runList(_ *cobra.Command, _ []string) (err error) {
 	ctx := context.Background()
 
 	// Create Docker client
@@ -32,7 +33,7 @@ func runList(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("creating docker client: %w", err)
 	}
-	defer dockerClient.Close()
+	defer func() { err = errors.Join(err, dockerClient.Close()) }()
 
 	// List all rig containers
 	containers, err := dockerClient.ListRigContainers(ctx)
@@ -47,16 +48,22 @@ func runList(cmd *cobra.Command, args []string) error {
 
 	// Print in table format
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "NAME\tSTATUS\tIMAGE")
+	if _, err := fmt.Fprintln(w, "NAME\tSTATUS\tIMAGE"); err != nil {
+		return fmt.Errorf("writing container list: %w", err)
+	}
 	for _, c := range containers {
 		// Extract project name from container name (remove "rig-" prefix)
 		name := c.Name
 		if len(name) > 4 {
 			name = name[4:] // Remove "rig-" prefix for cleaner display
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\n", name, c.Status, c.Image)
+		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", name, c.Status, c.Image); err != nil {
+			return fmt.Errorf("writing container list: %w", err)
+		}
 	}
-	w.Flush()
+	if err := w.Flush(); err != nil {
+		return fmt.Errorf("writing container list: %w", err)
+	}
 
 	return nil
 }

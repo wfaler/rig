@@ -106,9 +106,10 @@ func (c *Client) Attach(ctx context.Context, containerID string, command []strin
 		return ctx.Err()
 	}
 
-	// Wait a moment for the other goroutine
+	// Drain the other direction's result without blocking. Not reported: once the
+	// exec has finished, the stdin copy ending (closed connection) is expected.
 	select {
-	case <-errCh:
+	case <-errCh: //nolint:errcheck // the other direction's error is expected after the exec ends (see above)
 	default:
 	}
 

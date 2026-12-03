@@ -1,3 +1,4 @@
+// Package docker wraps the Docker SDK: image builds and the container lifecycle.
 package docker
 
 import (
@@ -7,13 +8,13 @@ import (
 	"github.com/docker/docker/client"
 )
 
-// Client wraps the Docker SDK client and implements DockerClient interface
+// Client wraps the Docker SDK client and implements Engine interface
 type Client struct {
 	cli *client.Client
 }
 
-// Ensure Client implements DockerClient
-var _ DockerClient = (*Client)(nil)
+// Ensure Client implements the Engine
+var _ Engine = (*Client)(nil)
 
 // New creates a new Docker client from environment
 func New() (*Client, error) {
