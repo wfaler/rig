@@ -189,7 +189,8 @@ commit). **Standing permission:** agents run it on accepted proposals without as
 `build.maxTasks` (8) tasks per run. Given by the user on 2026-12-03.
 
 ## Review loop
-`/discipline:review-loop`, incremental, at the end of each phase or sizeable feature.
+`/discipline:review-loop`, incremental, after **every finished change**: a task, a proposal, or any
+other request (user, 2026-12-03: "review loop works on every finished change (task, proposal, request)").
 - **Standing permission:** agents run it on their own, up to 8 units per run, no usage stop, then run
   the full gate. Given by the user on 2026-12-03, for everyone.
 - **Who answers review questions:** Wille Faler (sole maintainer and product owner).

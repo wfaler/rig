@@ -10,8 +10,9 @@ owns: []
 
 ## Continuation point (start here)
 
-Discipline setup is done and committed (2026-12-03). Next: whatever the user asks; the open
-proposal is `docs/proposals/mounts.md` (status `proposal`, not yet accepted).
+Nothing in progress. Setup, its follow-ups and the first review (docker, cli, dependencies: 0 findings,
+2026-12-03) are committed; 7 commits await the user's push. Next: whatever the user asks; the open
+proposal is `docs/proposals/mounts.md` (not yet accepted).
 
 ## In progress
 

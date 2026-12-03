@@ -30,3 +30,17 @@
 {"at": 1796293732513, "baseline": "Existing code accepted as of setup on 2026-12-03 (bootstrap batch 0: baseline); changes from now on are reviewed as diffs", "hash": "d23b2781ff0247b1", "lens": "simplicity", "unit": "cli"}
 {"at": 1796293732513, "baseline": "Existing code accepted as of setup on 2026-12-03 (bootstrap batch 0: baseline); changes from now on are reviewed as diffs", "hash": "d3dfc0697b7ff241", "lens": "supply-chain", "unit": "dependencies"}
 {"at": 1796293732513, "baseline": "Existing code accepted as of setup on 2026-12-03 (bootstrap batch 0: baseline); changes from now on are reviewed as diffs", "hash": "d3dfc0697b7ff241", "lens": "security", "unit": "dependencies"}
+{"at": 1796295325254, "hash": "7147a3604b921430", "lens": "security", "unit": "docker"}
+{"at": 1796295325254, "hash": "7147a3604b921430", "lens": "behaviour", "unit": "docker"}
+{"at": 1796295325254, "hash": "7147a3604b921430", "lens": "tests", "unit": "docker"}
+{"at": 1796295325254, "hash": "7147a3604b921430", "lens": "architecture", "unit": "docker"}
+{"at": 1796295325254, "hash": "7147a3604b921430", "lens": "duplication", "unit": "docker"}
+{"at": 1796295325254, "hash": "7147a3604b921430", "lens": "simplicity", "unit": "docker"}
+{"at": 1796295325254, "hash": "b18e1494a24993f7", "lens": "security", "unit": "cli"}
+{"at": 1796295325254, "hash": "b18e1494a24993f7", "lens": "behaviour", "unit": "cli"}
+{"at": 1796295325254, "hash": "b18e1494a24993f7", "lens": "tests", "unit": "cli"}
+{"at": 1796295325254, "hash": "b18e1494a24993f7", "lens": "architecture", "unit": "cli"}
+{"at": 1796295325254, "hash": "b18e1494a24993f7", "lens": "duplication", "unit": "cli"}
+{"at": 1796295325254, "hash": "b18e1494a24993f7", "lens": "simplicity", "unit": "cli"}
+{"at": 1796295325254, "hash": "5f21ad20965778c3", "lens": "supply-chain", "unit": "dependencies"}
+{"at": 1796295325254, "hash": "5f21ad20965778c3", "lens": "security", "unit": "dependencies"}
