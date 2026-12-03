@@ -57,6 +57,9 @@ type TemplateData struct {
 	NeovimAliases          string
 	NvimInitScriptPath     string
 	UpdateScriptPath       string
+	MCPSyncPath            string
+	MCPSyncFile            string
+	MCPSyncRun             string
 }
 
 // BuildContext holds the Dockerfile and any extra files needed in the build context
@@ -123,6 +126,9 @@ func Generate(cfg *config.Config) (*BuildContext, error) {
 		NeovimAliases:          neovimAliases(vimAliasDir, NvimBinPath),
 		NvimInitScriptPath:     NvimInitScriptPath,
 		UpdateScriptPath:       UpdateScriptPath,
+		MCPSyncPath:            MCPSyncPath,
+		MCPSyncFile:            mcpSyncFile,
+		MCPSyncRun:             mcpSyncRun,
 	}
 	if repo := cfg.GetNeovimConfigRepo(); repo != nil {
 		data.NeovimConfigClone = neovimConfigClone(repo)
@@ -149,6 +155,7 @@ func Generate(cfg *config.Config) (*BuildContext, error) {
 		return nil, err
 	}
 	ctx.ExtraFiles[updateScriptFile] = []byte(updateScript)
+	ctx.ExtraFiles[mcpSyncFile] = []byte(mcpSyncScript)
 
 	if cfg.IsMarkdownServerEnabled() {
 		ctx.ExtraFiles["rig-md-server.js"] = []byte(GetMarkdownServerScript())

@@ -44,7 +44,7 @@ func TestUpdateStepsSelection(t *testing.T) {
 		{
 			name:     "defaults: zsh and herdr on",
 			config:   &config.Config{},
-			expected: []string{"system", "mise", "claude", "npm", "herdr", "oh-my-zsh"},
+			expected: []string{"system", "mise", "claude", "npm", "herdr", "oh-my-zsh", "mcp"},
 		},
 		{
 			name: "bash without herdr has only the core steps",
@@ -52,7 +52,7 @@ func TestUpdateStepsSelection(t *testing.T) {
 				Shell: "bash",
 				Herdr: &config.HerdrConfig{Enabled: boolPtr(false)},
 			},
-			expected: []string{"system", "mise", "claude", "npm"},
+			expected: []string{"system", "mise", "claude", "npm", "mcp"},
 		},
 		{
 			name: "every optional step, runtimes before their packages",
@@ -65,7 +65,7 @@ func TestUpdateStepsSelection(t *testing.T) {
 				},
 				CodeServer: &config.CodeServerConfig{Enabled: true},
 			},
-			expected: []string{"system", "mise", "sdkman", "claude", "npm", "pip", "gem", "herdr", "code-server", "oh-my-zsh"},
+			expected: []string{"system", "mise", "sdkman", "claude", "npm", "pip", "gem", "herdr", "code-server", "oh-my-zsh", "mcp"},
 		},
 		{
 			name: "build systems that ship with their runtime add no step",
@@ -77,7 +77,7 @@ func TestUpdateStepsSelection(t *testing.T) {
 					"ruby":   {BuildSystems: map[string]string{"gem": "true"}},
 				},
 			},
-			expected: []string{"system", "mise", "claude", "npm"},
+			expected: []string{"system", "mise", "claude", "npm", "mcp"},
 		},
 	}
 	for _, tt := range tests {

@@ -107,7 +107,14 @@ RUN printf '%s\n' '#!/bin/bash' \
     '    ln -sfn {{ .ClaudeStateDir }}/projects /home/developer/.claude/projects' \
     '  fi' \
     'fi' \
-{{ end }}    '# Start code-server in background if installed' \
+{{ end }}    '# Set up the MCP servers from .rig.yml (RIG_MCP) in the agents, and remove' \
+    '# the ones rig set up that are gone. A failure must not stop the container.' \
+    'if [ -n "${RIG_MCP}" ] || [ -e "$HOME/.rig/mcp-managed.json" ]; then' \
+    '  if ! {{ .MCPSyncRun }}; then' \
+    '    echo "warning: rig-mcp-sync failed; MCP servers may not match .rig.yml (rerun: rig-update mcp)" >&2' \
+    '  fi' \
+    'fi' \
+    '# Start code-server in background if installed' \
     'if command -v code-server > /dev/null 2>&1; then' \
     '  code-server --bind-addr 0.0.0.0:${CODE_SERVER_PORT:-8080} --auth none > /tmp/code-server.log 2>&1 &' \
     '  echo "code-server started on http://localhost:${CODE_SERVER_PORT:-8080}"' \
@@ -253,6 +260,10 @@ RUN {{ range $i, $ext := .CodeServerExtensions }}{{ if $i }} && {{ end }}code-se
 USER root
 COPY rig-update {{ .UpdateScriptPath }}
 RUN chmod 755 {{ .UpdateScriptPath }}
+
+# Install the MCP sync script, run at each container start and by rig-update
+COPY {{ .MCPSyncFile }} {{ .MCPSyncPath }}
+RUN chmod 755 {{ .MCPSyncPath }}
 USER developer
 
 WORKDIR /workspace

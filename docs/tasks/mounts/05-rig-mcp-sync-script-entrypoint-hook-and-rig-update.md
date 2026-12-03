@@ -1,13 +1,18 @@
 ---
 title: 'rig-mcp-sync script, entrypoint hook and rig-update step'
 proposal: docs/proposals/mounts.md
-status: ready                # draft | ready | building | built | blocked | dropped
+status: built                # draft | ready | building | built | blocked | dropped
 owns: [internal/dockerfile/] # the paths this task changes; nobody else edits them meanwhile
 depends-on: [mounts/04]      # task ids (<proposal>/<NN>) that must be done first
 exclusive: no                # yes: runs alone (renames across the code, dependency upgrades)
 spec: [3.2 MCP servers]      # the docs/SPEC.md section(s)
 acceptance: [internal/dockerfile/mcp_test.go] # the tests or spec rules that show it works
 tracker:                     # the issue in the team's tracker, if any (e.g. LIN-412)
+started: '2026-12-03T12:00:00.886Z'
+base: 6af33d68fc16d13109fdd84ff086c1f329da95d6
+built: '2026-12-03T12:08:17.010Z'
+units: [dockerfile]
+blocked-by:
 ---
 
 ## Brief
@@ -24,3 +29,13 @@ Build step 5, design §3.3 "Sync". A script `rig-mcp-sync` in `internal/dockerfi
 
 <!-- Filled in while building: conventions taken without asking, and each assumption made where the
 spec was silent (its item in docs/assumptions/), so they can be confirmed or changed. -->
+
+- Verified: `claude mcp add-json/remove --scope user` exist (Claude Code 2.1.335; add of an existing name
+  fails, so replace = remove + add; JSON on stdin is refused inside a Claude session, so it goes on
+  argv). `gemini mcp add/remove -s user` exist (0.72.0) but `-e KEY=a=b` stores `KEY=a`, so Gemini's
+  `settings.json` is edited directly. Decision:
+  `docs/decisions/2026-12-03-rig-mcp-sync-is-a-node-script-claude-via-its-cli-gemini-by-e.md`.
+- Assumptions (spec §3.2 "Sync in the container", marked there): Gemini edited directly instead of via
+  its CLI; lost record with persisted agent file keeps rig's old entries as the user's; entrypoint skips
+  the sync with no `RIG_MCP` and no record; matching entries left untouched; `mcp` step last in
+  `rig-update`; an agent config with comments / not plain JSON is left unchanged with exit 1.

@@ -40,6 +40,17 @@ const (
 	herdrClaudeHookInstall = HerdrClaudeHookPath + " install"
 )
 
+// mcpSyncFile is the MCP sync script's name in the build context, and
+// MCPSyncPath is where it is installed in the image. mcpSyncRun runs it with
+// the node mise manages, from the home directory so a project's mise config
+// cannot change which node runs it. It contains no single quote, as the
+// entrypoint embeds it in a single-quoted line.
+const (
+	mcpSyncFile = "rig-mcp-sync"
+	MCPSyncPath = "/usr/local/bin/rig-mcp-sync"
+	mcpSyncRun  = `(cd "$HOME" && "$HOME/.local/bin/mise" exec -- node ` + MCPSyncPath + `)`
+)
+
 // UpdateScriptPath is where the update script is installed in the image.
 const UpdateScriptPath = "/usr/local/bin/rig-update"
 
@@ -166,7 +177,12 @@ func updateSteps(cfg *config.Config) []updateStep {
 			Body:        `git -C "$HOME/.oh-my-zsh" pull --ff-only --quiet`,
 		})
 	}
-	return steps
+	// Last, once the agents are updated: an update may rewrite their config.
+	return append(steps, updateStep{
+		Name:        "mcp",
+		Description: "MCP servers from .rig.yml, re-applied to Claude Code and Gemini CLI",
+		Body:        mcpSyncRun,
+	})
 }
 
 // miseUpdateBody upgrades mise itself and every runtime it manages. mise

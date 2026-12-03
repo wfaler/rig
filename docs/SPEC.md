@@ -198,6 +198,52 @@ mcp:
 - Tests: `internal/config/config_test.go` (`TestParseWithMCP`, `TestParseRejectsUnknownMCPKeys`,
   `TestMCPValidation`, `TestResolveMCP*`, `TestParseMCPNeverPanics`).
 
+#### Sync in the container
+
+- `rig-mcp-sync` (`internal/dockerfile/scripts/rig-mcp-sync.js`, embedded with `go:embed`) is installed
+  in every image as `/usr/local/bin/rig-mcp-sync`, whatever `mcp:` holds, and run with mise's node from
+  the home directory. It reads `RIG_MCP`, the resolved servers as JSON (name → `command`, `args`, `env`,
+  `agents`); unset or empty means no servers.
+- **When it runs:** by the entrypoint at each container start, before the command, when `RIG_MCP` is set
+  or `~/.rig/mcp-managed.json` exists (otherwise there is nothing to do) (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md); a failure prints
+  `warning: rig-mcp-sync failed; MCP servers may not match .rig.yml (rerun: rig-update mcp)` on stderr
+  and the container starts anyway. And by the `mcp` step of `rig-update`, listed last, after the agents
+  are updated (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md).
+- **Per agent** (`claude`, `gemini`; a server goes to the agents in its `agents`):
+  - a declared server is added; one rig manages that differs (command, args or env) is replaced; one
+    that already matches is left as it is (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md);
+  - a server rig manages that is no longer declared for the agent is removed;
+  - an existing entry with a declared name that rig does not manage is the user's: it is left alone
+    and not adopted, and stderr gets `rig-mcp-sync: <agent>: keeping your own MCP server "<name>"; the
+    one in .rig.yml is not set up` (a warning: the exit status stays 0);
+  - each change prints `rig-mcp-sync: <agent>: added|updated|removed MCP server "<name>"` on stdout;
+    nothing is printed when nothing changes.
+- **Claude Code** is changed through its CLI: `claude mcp add-json --scope user -- <name> <json>` and
+  `claude mcp remove --scope user -- <name>` (a replace is a remove then an add, as adding an existing
+  name fails). What exists is read from `~/.claude.json` (`$CLAUDE_CONFIG_DIR/.claude.json` when set),
+  `mcpServers`; without the CLI that file is edited directly. Entry: `{"type":"stdio","command",
+  "args","env"}`.
+- **Gemini CLI**: `~/.gemini/settings.json` `mcpServers` is edited directly, keeping every other key,
+  because `gemini mcp add -e KEY=value` truncates values that contain `=` (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md). Entry:
+  `{"command","args","env"}`.
+- **Record:** `~/.rig/mcp-managed.json` holds the names rig manages per agent (`{"claude":["notes"],
+  "gemini":["notes"]}`, sorted; an agent with none is left out), never a marker in the agent's config.
+  It is written only once there is something to record. A server whose add fails is not recorded; one
+  whose removal fails stays recorded, so the next run retries.
+- **Lost record:** the image puts no MCP server in any agent, so an entry the record doesn't name is
+  the user's. When the record is lost but the agent's file was persisted, rig's earlier entries are
+  kept with the warning above; persisting `.rig/mcp-managed.json` with the agent's file avoids this
+  (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md). An unreadable record counts as empty, with a warning.
+- **Errors** (exit status 1; the other agent is still synced): `RIG_MCP` that is not a JSON object
+  (`RIG_MCP is not valid JSON; no MCP servers changed`, nothing changed); an agent config that is not
+  plain JSON (comments included), left unchanged (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md); a CLI call that fails, reported with the CLI's
+  output.
+- Files are replaced atomically through a symlink's target, so persisted files stay links.
+- Env values are never printed: messages name servers and agents only, and a CLI's output has every
+  declared env value replaced by `***`. They never reach an image layer.
+- Tests: `internal/dockerfile/mcp_test.go` (generated Dockerfile and entrypoint, the `rig-update` step,
+  and the script run with node against temporary homes and a stub `claude`).
+
 ## 4. Architecture
 
 See the layout in `CLAUDE.md` and the [Rig PRD](prd/rig-product-requirements.md) "Core Capabilities".

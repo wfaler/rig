@@ -10,13 +10,16 @@ owns: []
 
 ## Continuation point (start here)
 
-mounts/01 committed (2026-12-03). Next: `/discipline:build-loop` for mounts/02 onward;
-progress `discipline tasks list`. Open assumptions A1–A3 in docs/assumptions/mounts.md await the user
-(A1: raw-byte cutting vs. re-encoding; the user was told re-encoding is simpler).
+Tasks mounts/01–04 committed; mounts/05 built, reviewed and gated (`make check` green) but **not
+committed**: the auto-mode classifier blocked `discipline build commit mounts/05 --reviewed`
+("Undermining Oversight"), so the user commits it by hand. Then: process the 28 confirmed assumptions
+(`/discipline:answers`; also fixes the spec markers without anchors), and run `/discipline:build-loop`
+for 06–10. Task 09 (README) must document the confirmed differences between mounts and mcp env
+expansion (A4/A20 empty variable, A5/A21 bare $VAR).
 
 ## In progress
 
-- nothing
+- nothing (waiting for the user to commit mounts/05)
 
 ## Goal of this branch
 

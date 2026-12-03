@@ -86,3 +86,9 @@
 {"at": 1796299093168, "hash": "83c3e1cec79ba251", "lens": "architecture", "unit": "config"}
 {"at": 1796299093168, "hash": "83c3e1cec79ba251", "lens": "duplication", "unit": "config"}
 {"at": 1796299093168, "hash": "83c3e1cec79ba251", "lens": "simplicity", "unit": "config"}
+{"at": 1796299893953, "hash": "08fa379df524cb5b", "lens": "security", "unit": "dockerfile"}
+{"at": 1796299893953, "hash": "08fa379df524cb5b", "lens": "behaviour", "unit": "dockerfile"}
+{"at": 1796299893953, "hash": "08fa379df524cb5b", "lens": "tests", "unit": "dockerfile"}
+{"at": 1796299893953, "hash": "08fa379df524cb5b", "lens": "architecture", "unit": "dockerfile"}
+{"at": 1796299893953, "hash": "08fa379df524cb5b", "lens": "duplication", "unit": "dockerfile"}
+{"at": 1796299893953, "hash": "08fa379df524cb5b", "lens": "simplicity", "unit": "dockerfile"}

@@ -24,6 +24,9 @@ var herdrClaudeHook string
 //go:embed scripts/rig-nvim-init.lua
 var nvimInitScript string
 
+//go:embed scripts/rig-mcp-sync.js
+var mcpSyncScript string
+
 //go:embed scripts/rig-update.sh.tmpl
 var updateScriptTemplate string
 

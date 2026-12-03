@@ -11,6 +11,7 @@ Earlier decisions, kept where they were recorded (`discipline decisions search` 
 | Date | Decision | Kind | Decided by | Area | |
 |---|---|---|---|---|---|
 | 2026-12-03 | [Working method set up with discipline 0.6.0](decisions/2026-12-03-working-method-set-up-with-discipline-0-6-0.md) | technical | together (Wille Faler) | quality-workflow |  |
+| 2026-12-03 | [rig-mcp-sync is a node script; Claude via its CLI, Gemini by editing settings.json](decisions/2026-12-03-rig-mcp-sync-is-a-node-script-claude-via-its-cli-gemini-by-e.md) | technical | agent | dockerfile |  |
 | 2026-12-03 | [Mounts, MCP servers and persisted agent state: design choices](decisions/2026-12-03-mounts-mcp-servers-and-persisted-agent-state-design-choices.md) | product | together (Wille Faler) | config, docker |  |
 | 2026-12-03 | [Mount target reserved paths live in internal/config; expansion returns a new list](decisions/2026-12-03-mount-target-reserved-paths-live-in-internal-config-expansio.md) | technical | agent | config, docker |  |
 | 2026-12-03 | [MCP resolution returns skipped servers as separate errors beside the resolved set](decisions/2026-12-03-mcp-resolution-returns-skipped-servers-as-separate-errors-be.md) | technical | agent | config |  |
