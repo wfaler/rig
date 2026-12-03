@@ -6,3 +6,6 @@ ubuntu.sh
 .claude/review/outcomes.tmp.json
 .claude/build/
 .agents/USER.local.md
+
+# rapid failure files (local reproduction only)
+**/testdata/rapid/

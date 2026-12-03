@@ -33,14 +33,17 @@ func ConfigExists(dir string) bool {
 	return err == nil
 }
 
-// ComputeConfigHash generates a truncated SHA256 hash of the config file content
+// ComputeConfigHash generates the image hash of a config file: a truncated
+// SHA256 of its content with the recreate-only top-level keys (mounts, mcp,
+// persist, persist_credentials) left out. A config without those keys hashes
+// its raw bytes.
 func ComputeConfigHash(configPath string) (string, error) {
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		return "", fmt.Errorf("reading config for hash: %w", err)
 	}
 
-	return ComputeHash(data), nil
+	return ComputeHash(imageAffectingContent(data)), nil
 }
 
 // ComputeHash generates a truncated SHA256 hash from bytes

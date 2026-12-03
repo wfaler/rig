@@ -10,9 +10,9 @@ owns: []
 
 ## Continuation point (start here)
 
-Proposal `mounts` accepted (2026-12-03); 10 tasks created. The build loop runs them in order
-(`/discipline:build-loop`); progress: `discipline tasks list`. If a run stopped, start it again: it
-resumes from the task states.
+mounts/01 committed (2026-12-03). Next: `/discipline:build-loop` for mounts/02 onward;
+progress `discipline tasks list`. Open assumptions A1–A3 in docs/assumptions/mounts.md await the user
+(A1: raw-byte cutting vs. re-encoding; the user was told re-encoding is simpler).
 
 ## In progress
 

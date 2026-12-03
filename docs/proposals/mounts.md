@@ -1,6 +1,6 @@
 ---
 title: "Rig: extra mounts, declared MCP servers, persisted agent config"
-status: accepted             # proposal | accepted | building | built | dropped
+status: building             # proposal | accepted | building | built | dropped
 date: 2026-12-03
 area: [config, docker]
 decisions: [docs/decisions/2026-12-03-mounts-mcp-servers-and-persisted-agent-state-design-choices.md]

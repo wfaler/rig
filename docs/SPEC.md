@@ -46,6 +46,30 @@ boundaries, and a worked example with numbers where there is arithmetic. When `s
 of 3.2 gets the ID R- followed by 3.2.2), never reuse an ID, and name the ID in every test that pins
 the rule; the gate fails on a rule no test names. -->
 
+### 3.1 Mounts
+
+#### Rebuild vs recreate
+
+*(Until the mounts proposal's consolidation step rewrites 3.1–3.3.)*
+
+- The image tag is `rig-<project>:<hash>`, where `<hash>` is the first 12 hex characters of the SHA-256
+  of `.rig.yml` with the top-level keys `mounts`, `mcp`, `persist` and `persist_credentials` left out
+  (`project.ComputeConfigHash`). Editing, adding or removing only those keys never rebuilds the image;
+  editing any other key does.
+- A config that has none of those keys hashes its raw bytes, byte for byte as before this rule, so no
+  existing project is rebuilt by it. Invalid YAML, an empty file and a document that is not a mapping
+  also hash their raw bytes (`config.Load` reports parse errors, not the hash).
+- When any of the keys is present, the lines of each such key's block are cut from the raw bytes: from
+  the key's line up to the next top-level key, keeping the blank lines and first-column comments just
+  before that key. The result hashes the same as the file written without those blocks. Example:
+  `shell: zsh` + newline + `mounts:` + newline + `  - source: a` + newline hashes like `shell: zsh` +
+  newline.
+- If the cut cannot be shown to leave exactly the other keys (a flow-style `{...}` mapping, unusual
+  layout, an alias into a left-out value), the data of the document without those keys is re-encoded
+  and hashed instead, with aliases and merge keys expanded; the left-out keys still never affect the
+  hash, except for a value another key reaches through a YAML anchor, which counts as that key's value.
+- Tests: `internal/project/project_test.go` (`TestComputeConfigHash_*`).
+
 ## 4. Architecture
 
 See the layout in `CLAUDE.md` and the [Rig PRD](prd/rig-product-requirements.md) "Core Capabilities".
