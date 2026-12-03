@@ -4,6 +4,7 @@ package docker
 
 import (
 	"context"
+	"os"
 	"testing"
 	"time"
 
@@ -15,19 +16,41 @@ import (
 // to pull; it only needs a shell.
 const engineImage = "debian:bookworm-slim"
 
+// hostBindSources returns the engine socket and a work directory to use as
+// bind sources. The engine resolves bind sources on its own host, so inside a
+// rig container (RIG_HOST_WORKDIR set) neither the container-side socket path
+// nor a container-side temp dir names anything on the host: there the socket
+// is the one this container itself was created with (found by inspecting it;
+// its hostname is its ID) and the work directory is the project's host path.
+// Elsewhere they are what rig resolves on the host, and a fresh temp dir.
+func hostBindSources(ctx context.Context, t *testing.T, client *Client) (socket, workDir string) {
+	t.Helper()
+	hostWorkdir := os.Getenv(EnvHostWorkdir)
+	if hostWorkdir == "" {
+		return HostDockerSocket(), t.TempDir()
+	}
+	self, err := os.Hostname()
+	require.NoError(t, err, "reading this container's hostname")
+	socket, err = client.GetDockerSocketHostPath(ctx, self)
+	require.NoError(t, err, "inspecting this rig container (%s) for its engine socket mount", self)
+	return socket, hostWorkdir
+}
+
 // TestCreateContainerMountsResolvedSocket verifies against the real engine
 // (Docker or Podman, rootful or rootless) that the socket path resolved by
 // HostDockerSocket can actually be bind-mounted and the container started.
 // Mounting a socket the engine cannot statfs — the rootless Podman case, where
 // /var/run/docker.sock symlinks to the root-owned /run/podman/podman.sock —
-// fails container creation with "permission denied".
+// fails container creation with "permission denied". Inside a rig container
+// it checks the socket that container was created with instead (see
+// hostBindSources).
 func TestCreateContainerMountsResolvedSocket(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
 	client, err := New()
 	require.NoError(t, err, "creating engine client")
-	defer client.Close()
+	t.Cleanup(func() { assert.NoError(t, client.Close()) })
 	require.NoError(t, client.Ping(ctx), "engine must be reachable")
 
 	exists, err := client.ImageExists(ctx, engineImage)
@@ -36,7 +59,7 @@ func TestCreateContainerMountsResolvedSocket(t *testing.T) {
 		t.Skipf("image %s not present locally; pull it to run this test", engineImage)
 	}
 
-	hostSocket := HostDockerSocket()
+	hostSocket, workDir := hostBindSources(ctx, t, client)
 	require.NotEmpty(t, hostSocket, "no reachable engine socket resolved despite a live engine")
 
 	const name = "rig-integration-socket-test"
@@ -47,7 +70,7 @@ func TestCreateContainerMountsResolvedSocket(t *testing.T) {
 	containerID, err := client.CreateContainer(ctx, ContainerConfig{
 		ImageRef:             engineImage,
 		ContainerName:        name,
-		WorkDir:              t.TempDir(),
+		WorkDir:              workDir,
 		Command:              []string{"sleep", "60"},
 		DockerSocketHostPath: hostSocket,
 	})
@@ -75,7 +98,7 @@ func TestCreateContainerWithoutSocketMount(t *testing.T) {
 
 	client, err := New()
 	require.NoError(t, err)
-	defer client.Close()
+	t.Cleanup(func() { assert.NoError(t, client.Close()) })
 	require.NoError(t, client.Ping(ctx))
 
 	exists, err := client.ImageExists(ctx, engineImage)
@@ -83,6 +106,8 @@ func TestCreateContainerWithoutSocketMount(t *testing.T) {
 	if !exists {
 		t.Skipf("image %s not present locally; pull it to run this test", engineImage)
 	}
+
+	_, workDir := hostBindSources(ctx, t, client)
 
 	const name = "rig-integration-nosocket-test"
 	if existing, findErr := client.FindContainer(ctx, name); findErr == nil && existing != "" {
@@ -92,7 +117,7 @@ func TestCreateContainerWithoutSocketMount(t *testing.T) {
 	containerID, err := client.CreateContainer(ctx, ContainerConfig{
 		ImageRef:      engineImage,
 		ContainerName: name,
-		WorkDir:       t.TempDir(),
+		WorkDir:       workDir,
 		Command:       []string{"sleep", "60"},
 		// DockerSocketHostPath deliberately empty.
 	})
