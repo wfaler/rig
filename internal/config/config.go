@@ -22,7 +22,8 @@ type Config struct {
 	Herdr          *HerdrConfig              `yaml:"herdr"`
 	Claude         *ClaudeConfig             `yaml:"claude"`
 	Neovim         *NeovimConfig             `yaml:"neovim"`
-	Shell          string                    `yaml:"shell"` // bash (default), zsh, fish
+	Shell          string                    `yaml:"shell"`  // bash (default), zsh, fish
+	Mounts         []Mount                   `yaml:"mounts"` // extra bind mounts (long form only)
 }
 
 // SupportedShells lists valid shell options
@@ -358,7 +359,8 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	return nil
+	// Validate mount modes and targets (sources are expanded and checked later)
+	return validateMounts(c.Mounts)
 }
 
 // HasLanguage checks if a specific language is configured

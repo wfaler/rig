@@ -12,4 +12,5 @@ Earlier decisions, kept where they were recorded (`discipline decisions search` 
 |---|---|---|---|---|---|
 | 2026-12-03 | [Working method set up with discipline 0.6.0](decisions/2026-12-03-working-method-set-up-with-discipline-0-6-0.md) | technical | together (Wille Faler) | quality-workflow |  |
 | 2026-12-03 | [Mounts, MCP servers and persisted agent state: design choices](decisions/2026-12-03-mounts-mcp-servers-and-persisted-agent-state-design-choices.md) | product | together (Wille Faler) | config, docker |  |
+| 2026-12-03 | [Mount target reserved paths live in internal/config; expansion returns a new list](decisions/2026-12-03-mount-target-reserved-paths-live-in-internal-config-expansio.md) | technical | agent | config, docker |  |
 | 2026-12-03 | [Image hash cuts recreate-only keys from the raw bytes, re-encoding only as a fallback](decisions/2026-12-03-image-hash-cuts-recreate-only-keys-from-the-raw-bytes-re-enc.md) | technical | agent | project, config |  |

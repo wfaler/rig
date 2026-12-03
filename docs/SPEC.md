@@ -70,6 +70,54 @@ the rule; the gate fails on a rule no test names. -->
   hash, except for a value another key reaches through a YAML anchor, which counts as that key's value.
 - Tests: `internal/project/project_test.go` (`TestComputeConfigHash_*`).
 
+#### Parsing and validation
+
+```yaml
+mounts:
+  - source: ~/Vaults/Work   # host path
+    target: /vault          # absolute path in the container
+    mode: ro                # rw (default) | ro
+```
+
+- `mounts:` is a list of entries with `source`, `target` and `mode` (the long form only; a
+  `src:dst:mode` string entry is a parse error). `Config.Mounts`, parsed by `config.Parse`.
+- `mode` is `rw` when omitted; any value other than `rw` or `ro` (case-sensitive) is an error.
+- `source` is required (not empty or blank).
+- Every error names the entry as `mounts[<index>] (source "<source>", target "<target>")`, followed by
+  the reason. `Config.Validate` checks mode, source presence and targets; it does not touch the host.
+- **Target rules**, checked on the `filepath.Clean`ed target, each with its own message:
+  - empty: "target is required";
+  - not absolute: "target must be an absolute path";
+  - `/`: "target cannot be / (the container's root)";
+  - the engine socket path `/var/run/docker.sock` (or under it): "target cannot be the engine socket
+    path";
+  - the herdr socket path `/run/herdr/herdr.sock` (or under it): "target cannot be the herdr socket
+    path";
+  - `/workspace/.rig` or under it: "target cannot be /workspace/.rig or under it (rig's own state)";
+  - `/workspace` or under it: "target cannot be /workspace or under it (the project is mounted there)";
+  - `/proc`, `/sys`, `/dev` or under them: "target cannot be /proc or under it" (and so on);
+  - the same cleaned target as an earlier entry: "target /vault is already used by mounts[0]".
+  "Under" means the path continues with `/`: `/workspaces` and `/devtools` are allowed. Any other
+  absolute target, such as `/usr/local/bin/sometool`, is allowed. Example: `/tmp/../workspace/x`
+  cleans to `/workspace/x` and is refused.
+- **Source expansion** (`Config.ResolveMounts(projectDir)`, on the host, after the rules above), in this
+  order:
+  1. `${VAR}` and `$VAR` are replaced from the host environment. A variable that is unset or set to
+     the empty string is an error naming every such variable: "environment variable ${NOPE} is not
+     set or empty" (unlike `env:`, where a missing variable becomes "").
+  2. A leading `~` alone or followed by `/` becomes the user's home directory; `~user` is an error. A
+     `~` produced by step 1 is expanded too.
+  3. A relative path is joined to the project directory, which the caller passes in and which must be
+     absolute (the process working directory is never used).
+  4. The result is `filepath.Clean`ed.
+  Example, project `/proj/app`, `SUB=notes`: `${SUB}/today` → `/proj/app/notes/today`;
+  `../shared/./lib/` → `/proj/shared/lib`; `~/Vaults/Work` → `$HOME/Vaults/Work`.
+- `ResolveMounts` returns the expanded list with cleaned targets and the mode filled in; the config is
+  not changed. It does not check that sources exist (that happens at `rig up`).
+- Tests: `internal/config/config_test.go` (`TestParseWithMounts`, `TestParseRejectsShortFormMounts`,
+  `TestMountValidation`, `TestResolveMounts*`, `TestParseMountsNeverPanics`); the reserved paths are
+  pinned to the ones the container setup uses by `internal/config/reserved_paths_test.go`.
+
 ## 4. Architecture
 
 See the layout in `CLAUDE.md` and the [Rig PRD](prd/rig-product-requirements.md) "Core Capabilities".

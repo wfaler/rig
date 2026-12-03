@@ -11,6 +11,10 @@ import (
 	"github.com/wfaler/rig/internal/herdr"
 )
 
+// ContainerWorkspace is where the project directory is mounted inside the
+// container, and the container's working directory.
+const ContainerWorkspace = "/workspace"
+
 // FindContainer returns container ID if it exists, empty string otherwise
 func (c *Client) FindContainer(ctx context.Context, name string) (string, error) {
 	containers, err := c.cli.ContainerList(ctx, container.ListOptions{
@@ -70,7 +74,7 @@ func (c *Client) CreateContainer(ctx context.Context, cfg ContainerConfig) (stri
 		AttachStdin:  true,
 		AttachStdout: true,
 		AttachStderr: true,
-		WorkingDir:   "/workspace",
+		WorkingDir:   ContainerWorkspace,
 	}
 
 	// Base mounts: project directory, plus the engine socket for DinD
@@ -78,7 +82,7 @@ func (c *Client) CreateContainer(ctx context.Context, cfg ContainerConfig) (stri
 	// by engine — rootless Podman and rootless Docker keep theirs under
 	// $XDG_RUNTIME_DIR — so it is never hardcoded here.
 	binds := []string{
-		fmt.Sprintf("%s:/workspace:rw", cfg.WorkDir),
+		fmt.Sprintf("%s:%s:rw", cfg.WorkDir, ContainerWorkspace),
 	}
 	if cfg.DockerSocketHostPath != "" {
 		binds = append(binds, fmt.Sprintf("%s:%s", cfg.DockerSocketHostPath, ContainerDockerSocket))

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -806,5 +807,322 @@ func TestNeovimConfigRepoValidationProperties(t *testing.T) {
 			assert.False(rt, strings.ContainsAny(s, " \t\n'\"`$;&|<>(){}\\*?![]~#"), "%q has shell syntax", s)
 		}
 		assert.False(rt, strings.HasPrefix(path, "/"), "%q is absolute", path)
+	})
+}
+
+func TestParseWithMounts(t *testing.T) {
+	cfg, err := Parse([]byte(`
+mounts:
+  - source: ~/Vaults/Work
+    target: /vault
+  - source: ../data
+    target: /data
+    mode: ro
+`))
+	require.NoError(t, err)
+	assert.Equal(t, []Mount{
+		{Source: "~/Vaults/Work", Target: "/vault"},
+		{Source: "../data", Target: "/data", Mode: "ro"},
+	}, cfg.Mounts)
+	assert.Equal(t, MountModeRW, cfg.Mounts[0].GetMode(), "mode defaults to rw")
+	assert.Equal(t, MountModeRO, cfg.Mounts[1].GetMode())
+	require.NoError(t, cfg.Validate())
+}
+
+func TestParseRejectsUnknownMountKeys(t *testing.T) {
+	tests := []struct {
+		name    string
+		yaml    string
+		wantErr string // "" when the config parses
+	}{
+		{"misspelt mode", "mounts:\n  - source: ~/Vaults/Work\n    target: /vault\n    mdoe: ro\n",
+			`line 4: mounts entry has unknown key "mdoe" (expected source, target, mode)`},
+		{"compose-style read_only", "mounts:\n  - {source: /a, target: /b, read_only: true}\n",
+			`unknown key "read_only"`},
+		{"readonly", "mounts:\n  - source: /a\n    target: /b\n    readonly: true\n",
+			`unknown key "readonly"`},
+		{"second entry", "mounts:\n  - {source: /a, target: /b}\n  - {source: /c, target: /d, mod: ro}\n",
+			`line 3: mounts entry has unknown key "mod"`},
+		{"unknown key via merge", "base: &b {source: /a, mdoe: ro}\nmounts:\n  - {<<: *b, target: /b}\n",
+			`unknown key "mdoe"`},
+		{"unknown key via merge list", "x: &x {target: /b}\ny: &y {readonly: true}\nmounts:\n  - {<<: [*x, *y], source: /a}\n",
+			`unknown key "readonly"`},
+		{"entry from an alias", "base: &b {source: /a, target: /b, mdoe: ro}\nmounts:\n  - *b\n",
+			`unknown key "mdoe"`},
+		{"known keys via merge", "base: &b {source: /a, mode: ro}\nmounts:\n  - {<<: *b, target: /b}\n", ""},
+		{"known keys only", "mounts:\n  - {source: /a, target: /b, mode: ro}\n", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := Parse([]byte(tt.yaml))
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, cfg.Mounts, 1)
+			assert.Equal(t, Mount{Source: "/a", Target: "/b", Mode: "ro"}, cfg.Mounts[0])
+		})
+	}
+}
+
+func TestParseRejectsShortFormMounts(t *testing.T) {
+	_, err := Parse([]byte("mounts:\n  - ~/notes:/notes:ro\n"))
+	require.Error(t, err, "only the long form of a mount entry is accepted")
+}
+
+func TestMountValidation(t *testing.T) {
+	tests := []struct {
+		name    string
+		mounts  []Mount
+		wantErr string // "" when the mounts are valid
+	}{
+		{"plain folder", []Mount{{Source: "/a", Target: "/vault"}}, ""},
+		{"single file into /usr/local/bin", []Mount{{Source: "/a/tool", Target: "/usr/local/bin/tool", Mode: "ro"}}, ""},
+		{"explicit rw", []Mount{{Source: "/a", Target: "/vault", Mode: "rw"}}, ""},
+		{"trailing slash target", []Mount{{Source: "/a", Target: "/vault/"}}, ""},
+		{"sibling of /workspace", []Mount{{Source: "/a", Target: "/workspaces"}}, ""},
+		{"sibling of /dev", []Mount{{Source: "/a", Target: "/devtools"}}, ""},
+		{"/run outside the herdr socket", []Mount{{Source: "/a", Target: "/run/other"}}, ""},
+		{"unknown mode", []Mount{{Source: "/a", Target: "/vault", Mode: "rx"}},
+			`mounts[0] (source "/a", target "/vault"): mode must be rw or ro, got "rx"`},
+		{"mode in capitals", []Mount{{Source: "/a", Target: "/vault", Mode: "RO"}},
+			`mode must be rw or ro, got "RO"`},
+		{"empty source", []Mount{{Source: " ", Target: "/vault"}},
+			`mounts[0] (source " ", target "/vault"): source is required`},
+		{"empty target", []Mount{{Source: "/a"}},
+			`mounts[0] (source "/a", target ""): target is required`},
+		{"relative target", []Mount{{Source: "/a", Target: "vault"}},
+			`mounts[0] (source "/a", target "vault"): target must be an absolute path, got "vault"`},
+		{"target is /workspace", []Mount{{Source: "/a", Target: "/workspace"}},
+			`target cannot be /workspace or under it (the project is mounted there)`},
+		{"target under /workspace", []Mount{{Source: "/a", Target: "/workspace/sub"}},
+			`target cannot be /workspace or under it`},
+		{"target reaches /workspace after cleaning", []Mount{{Source: "/a", Target: "/tmp/../workspace/x"}},
+			`target cannot be /workspace or under it`},
+		{"target is the engine socket", []Mount{{Source: "/a", Target: "/var/run/docker.sock"}},
+			`target cannot be the engine socket path /var/run/docker.sock`},
+		{"target is the herdr socket", []Mount{{Source: "/a", Target: "/run/herdr/herdr.sock"}},
+			`target cannot be the herdr socket path /run/herdr/herdr.sock`},
+		{"target is /workspace/.rig", []Mount{{Source: "/a", Target: "/workspace/.rig"}},
+			`target cannot be /workspace/.rig or under it (rig's own state)`},
+		{"target under /workspace/.rig", []Mount{{Source: "/a", Target: "/workspace/.rig/home"}},
+			`target cannot be /workspace/.rig or under it`},
+		{"target is /", []Mount{{Source: "/a", Target: "/"}},
+			`target cannot be / (the container's root)`},
+		{"target cleans to /", []Mount{{Source: "/a", Target: "/x/.."}},
+			`target cannot be / (the container's root)`},
+		{"target is /proc", []Mount{{Source: "/a", Target: "/proc"}}, `target cannot be /proc or under it`},
+		{"target under /sys", []Mount{{Source: "/a", Target: "/sys/fs"}}, `target cannot be /sys or under it`},
+		{"target under /dev", []Mount{{Source: "/a", Target: "/dev/shm"}}, `target cannot be /dev or under it`},
+		{"duplicate target", []Mount{{Source: "/a", Target: "/vault"}, {Source: "/b", Target: "/vault"}},
+			`mounts[1] (source "/b", target "/vault"): target /vault is already used by mounts[0]`},
+		{"duplicate target after cleaning", []Mount{{Source: "/a", Target: "/vault"}, {Source: "/b", Target: "/x/../vault/"}},
+			`target /vault is already used by mounts[0]`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := &Config{Mounts: tt.mounts}
+			err := cfg.Validate()
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.wantErr)
+		})
+	}
+}
+
+// fakeEnv returns a lookup function over a fixed environment.
+func fakeEnv(env map[string]string) func(string) (string, bool) {
+	return func(name string) (string, bool) {
+		v, ok := env[name]
+		return v, ok
+	}
+}
+
+func fakeHome(home string) func() (string, error) {
+	return func() (string, error) { return home, nil }
+}
+
+func TestResolveMountsExpansion(t *testing.T) {
+	env := map[string]string{"VAULT": "/srv/vault", "SUB": "notes", "TILDE": "~/x", "EMPTY": ""}
+	tests := []struct {
+		name       string
+		source     string
+		wantSource string
+		wantErr    string
+	}{
+		{"absolute", "/srv/data", "/srv/data", ""},
+		{"tilde alone", "~", "/home/me", ""},
+		{"tilde path", "~/Vaults/Work", "/home/me/Vaults/Work", ""},
+		{"braced var", "${VAULT}/work", "/srv/vault/work", ""},
+		{"bare var", "$VAULT/work", "/srv/vault/work", ""},
+		{"var then tilde", "${TILDE}/y", "/home/me/x/y", ""},
+		{"relative", "data", "/proj/app/data", ""},
+		{"relative with var", "${SUB}/today", "/proj/app/notes/today", ""},
+		{"dot", ".", "/proj/app", ""},
+		{"parent cleaned", "../shared/./lib/", "/proj/shared/lib", ""},
+		{"absolute cleaned", "/srv//a/../b/", "/srv/b", ""},
+		{"tilde not leading", "a/~/b", "/proj/app/a/~/b", ""},
+		{"missing var", "${NOPE}/x", "", `mounts[0] (source "${NOPE}/x", target "/t"): environment variable ${NOPE} is not set or empty`},
+		{"several missing vars", "${B}/${A}", "", `environment variable ${A}, ${B} is not set or empty`},
+		{"empty var", "${EMPTY}", "", `environment variable ${EMPTY} is not set or empty`},
+		{"tilde user", "~root/x", "", `only ~ and ~/ are supported, not ~user`},
+		{"unterminated brace", "${HOME/x", "", `mounts[0] (source "${HOME/x", target "/t"): malformed variable reference in source "${HOME/x"`},
+		{"empty braces", "a${}b", "", `malformed variable reference in source "a${}b"`},
+		{"unterminated after a good var", "${VAULT}/${SUB", "", `malformed variable reference`},
+		{"closing brace without opening", "a}b", "/proj/app/a}b", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := resolveMounts([]Mount{{Source: tt.source, Target: "/t"}}, "/proj/app", fakeEnv(env), fakeHome("/home/me"))
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, got, 1)
+			assert.Equal(t, tt.wantSource, got[0].Source)
+		})
+	}
+}
+
+func TestResolveMountsRefusesUnterminatedVariables(t *testing.T) {
+	rapid.Check(t, func(rt *rapid.T) {
+		prefix := rapid.StringMatching(`[a-z/]*`).Draw(rt, "prefix")
+		rest := rapid.StringMatching(`[A-Za-z0-9_/.]*`).Draw(rt, "rest")
+		source := "/" + prefix + "${" + rest
+		_, err := resolveMounts([]Mount{{Source: source, Target: "/t"}}, "/proj",
+			func(string) (string, bool) { return "v", true }, fakeHome("/home/me"))
+		require.Error(rt, err)
+		assert.Contains(rt, err.Error(), "malformed variable reference")
+	})
+}
+
+func TestResolveMountsDefaultsAndCleansTargets(t *testing.T) {
+	cfg := &Config{Mounts: []Mount{
+		{Source: "/a", Target: "/vault/"},
+		{Source: "/b", Target: "/opt//x/../y", Mode: "ro"},
+	}}
+	before := append([]Mount(nil), cfg.Mounts...)
+	got, err := cfg.ResolveMounts("/proj")
+	require.NoError(t, err)
+	assert.Equal(t, []Mount{
+		{Source: "/a", Target: "/vault", Mode: "rw"},
+		{Source: "/b", Target: "/opt/y", Mode: "ro"},
+	}, got)
+	assert.Equal(t, before, cfg.Mounts, "the config itself is left unchanged")
+}
+
+func TestResolveMountsErrors(t *testing.T) {
+	t.Run("no mounts", func(t *testing.T) {
+		got, err := (&Config{}).ResolveMounts("relative/is/fine/when/unused")
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+	t.Run("relative project dir", func(t *testing.T) {
+		_, err := (&Config{Mounts: []Mount{{Source: "a", Target: "/t"}}}).ResolveMounts("proj")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "project directory must be absolute")
+	})
+	t.Run("invalid target is reported before expansion", func(t *testing.T) {
+		_, err := resolveMounts([]Mount{{Source: "${NOPE}", Target: "/proc"}}, "/p", fakeEnv(nil), fakeHome("/h"))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "target cannot be /proc")
+	})
+	t.Run("home directory unknown", func(t *testing.T) {
+		_, err := resolveMounts([]Mount{{Source: "~/x", Target: "/t"}}, "/p", fakeEnv(nil), fakeHome(""))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "home directory is unknown")
+	})
+	t.Run("home directory lookup fails", func(t *testing.T) {
+		failing := func() (string, error) { return "", assert.AnError }
+		_, err := resolveMounts([]Mount{{Source: "~", Target: "/t"}}, "/p", fakeEnv(nil), failing)
+		require.ErrorIs(t, err, assert.AnError)
+	})
+	t.Run("uses the host environment", func(t *testing.T) {
+		t.Setenv("RIG_TEST_MOUNT_SRC", "/from/env")
+		got, err := (&Config{Mounts: []Mount{{Source: "${RIG_TEST_MOUNT_SRC}/a", Target: "/t"}}}).ResolveMounts("/p")
+		require.NoError(t, err)
+		assert.Equal(t, "/from/env/a", got[0].Source)
+	})
+}
+
+// mountPathGen draws container-ish paths that often hit the reserved ones.
+func mountPathGen() *rapid.Generator[string] {
+	return rapid.OneOf(
+		rapid.String(),
+		rapid.Custom(func(rt *rapid.T) string {
+			parts := rapid.SliceOfN(rapid.SampledFrom([]string{
+				"", ".", "..", "workspace", ".rig", "proc", "sys", "dev", "var", "run", "docker.sock",
+				"herdr", "herdr.sock", "vault", "usr", "x",
+			}), 0, 5).Draw(rt, "parts")
+			return "/" + strings.Join(parts, "/")
+		}),
+	)
+}
+
+// TestResolveMountsProperties checks that every accepted mount has an
+// absolute, cleaned target outside /workspace and the reserved paths, that
+// targets are unique, and that sources are absolute and cleaned.
+func TestResolveMountsProperties(t *testing.T) {
+	rapid.Check(t, func(rt *rapid.T) {
+		n := rapid.IntRange(0, 4).Draw(rt, "n")
+		mounts := make([]Mount, n)
+		for i := range mounts {
+			mounts[i] = Mount{
+				Source: rapid.SampledFrom([]string{"/a", "b", "~/c", "${V}/d", "../e"}).Draw(rt, "source"),
+				Target: mountPathGen().Draw(rt, "target"),
+				Mode:   rapid.SampledFrom([]string{"", "rw", "ro", "x"}).Draw(rt, "mode"),
+			}
+		}
+		got, err := resolveMounts(mounts, "/proj", fakeEnv(map[string]string{"V": "/v"}), fakeHome("/home/me"))
+		if err != nil {
+			return
+		}
+		seen := map[string]bool{}
+		for _, m := range got {
+			assert.True(rt, strings.HasPrefix(m.Target, "/"), "%q is not absolute", m.Target)
+			assert.Equal(rt, filepath.Clean(m.Target), m.Target)
+			assert.NotEqual(rt, "/", m.Target)
+			for _, reserved := range []string{"/workspace", "/var/run/docker.sock", "/run/herdr/herdr.sock", "/proc", "/sys", "/dev"} {
+				assert.False(rt, m.Target == reserved || strings.HasPrefix(m.Target, reserved+"/"),
+					"%q is at or under %s", m.Target, reserved)
+			}
+			assert.False(rt, seen[m.Target], "%q is used twice", m.Target)
+			seen[m.Target] = true
+			assert.Contains(rt, []string{"rw", "ro"}, m.Mode)
+			assert.True(rt, filepath.IsAbs(m.Source), "%q is not absolute", m.Source)
+			assert.Equal(rt, filepath.Clean(m.Source), m.Source)
+		}
+	})
+}
+
+// TestParseMountsNeverPanics feeds arbitrary YAML under mounts: to Parse,
+// Validate and ResolveMounts.
+func TestParseMountsNeverPanics(t *testing.T) {
+	scalar := rapid.OneOf(
+		rapid.String(),
+		rapid.SampledFrom([]string{"~", "${X}", "/workspace", "[", "{", "- a", "null", "1", ": :", "&a", "*a", "!!int"}),
+	)
+	rapid.Check(t, func(rt *rapid.T) {
+		lines := rapid.SliceOfN(rapid.Custom(func(rt *rapid.T) string {
+			indent := strings.Repeat(" ", rapid.IntRange(0, 6).Draw(rt, "indent"))
+			key := rapid.SampledFrom([]string{"- ", "- source: ", "  source: ", "target: ", "  mode: ", "  target: ", ""}).Draw(rt, "key")
+			return indent + key + scalar.Draw(rt, "value")
+		}), 0, 8).Draw(rt, "lines")
+		doc := "mounts:\n" + strings.Join(lines, "\n")
+		assert.NotPanics(rt, func() {
+			cfg, err := Parse([]byte(doc))
+			if err != nil {
+				return
+			}
+			_ = cfg.Validate()
+			_, _ = cfg.ResolveMounts("/proj")
+		})
 	})
 }
