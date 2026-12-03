@@ -124,3 +124,76 @@ Run `make lint` before committing. CI should fail on any lint violation — no `
 - Use descriptive variable names; single-letter variables only in short scopes (loop indices, receiver names)
 - Keep functions short and focused — if a function needs a comment explaining what a block does, extract it
 - No global mutable state outside of `func init()` or package-level constants
+
+---
+
+# Working method (discipline)
+
+Everything above is the project's own guidance and stays as written. This section adds the discipline
+plugin's way of working (set up 2026-12-03; see `docs/decisions/`).
+
+**Starting a new session?** Read `.agents/README.md` first (status, your branch's work file via
+`discipline work`, preferences, environment). Keep the work file's continuation point current after
+every step; before a step that edits files, list it and its files under "In progress".
+
+Rig runs on the developer's host with access to the container engine's socket and passes host env and
+credentials into containers, so mistakes in mount, socket, env or template handling are security bugs.
+
+Why it exists (problem, users, success measures, non-goals) is section 0 of `docs/SPEC.md`, which also
+links the PRDs in `docs/prd/`. Read the relevant section before changing behaviour, and update it in
+the same change. A product decision, or a technical one someone could revisit, gets a decision record
+(`discipline decisions new "<title>" --kind product|technical --by agent|together|people`); earlier ones
+are the ADRs in `docs/adr/`, searched too (`discipline decisions search <words>`). New features start as
+a proposal in `docs/proposals/` (`TEMPLATE.md`); accepting one approves building it, as tasks in
+`docs/tasks/` (`discipline tasks new`, `discipline tasks plan`).
+
+## Layout (method files)
+- `docs/SPEC.md` (spec), `docs/prd/` (PRDs), `docs/adr/` (decisions before 2026-12-03),
+  `docs/decisions/` + `docs/DECISIONS.md` (decisions since), `docs/proposals/`, `docs/tasks/`, `docs/assumptions/`.
+- `.agents/`: handover files; `.agents/profile.json` decides which review lenses run.
+- `.claude/review/`: review units (`units.json`), workflow settings (`project.json`) and review state.
+- `mise.toml`: pinned versions of every tool the gate uses. `.golangci.yml`: the lint config.
+
+## Commands (method)
+- `make check`: the full gate (gofmt, `go vet`, golangci-lint, `go mod verify`, `go test -race`,
+  integration tests against a real Docker/Podman engine, govulncheck, `discipline check`). It must pass
+  before any work is declared done.
+
+## Non-negotiable rules
+The reasoning behind these (engineering principles E1–E10) is /discipline:engineering; how we work is
+/discipline:working. Cite the E-number when a decision or finding rests on one.
+- **Check, then ask; never assume silently.** Look for an existing answer (spec, PRDs, ADRs, decisions,
+  proposals, STATUS.md) first. Agents decide only technical, reversible choices invisible to users. The
+  user decides anything user-visible (CLI flags, `.rig.yml` keys, defaults, image contents), security
+  posture and anything hard to undo. Work doesn't wait: build the recommended option and list it in
+  `docs/assumptions/<proposal>.md` (`discipline assumptions add`); `--blocking` only for questions that
+  would change the product's direction or destroy what can't be recovered.
+- **Never commit broken code.** A commit passes the gate on exactly what is committed. Who commits:
+  `.agents/WORKING.md`.
+- **Tests for everything** (see "Testing Strategy" above). Engine-dependent code is tested against a
+  real engine, never a mocked Docker client (E5). Every bug fix gets a regression test. Fix the code,
+  not the tests: an expectation changes only when the spec or a decision says it was wrong, cited.
+- **Every failure is ours.** A red gate, flaky test or stray warning is investigated to its root cause
+  and fixed, whoever caused it. Re-running until green is not a fix.
+- **Quiet, safe output.** Errors are wrapped with context and reported once, at the command boundary.
+  Never print secrets or expanded env values from `.rig.yml`. (E9)
+- **Host safety.** Nothing user-supplied (`.rig.yml` values, paths, env, ports) reaches a shell command,
+  a Dockerfile line or a mount without validation or quoting; containers are never privileged; a mount
+  or socket that widens what the container can reach on the host is a decision, not a detail. (E7)
+- **Strict lint.** Never weaken `.golangci.yml` to make code pass.
+- **Claims match the code.** README, help texts and docs claim only what is built.
+
+## Build loop
+`/discipline:build-loop` builds accepted proposals' tasks unattended (plan, build, verify, review,
+commit). **Standing permission:** agents run it on accepted proposals without asking, up to
+`build.maxTasks` (8) tasks per run. Given by the user on 2026-12-03.
+
+## Review loop
+`/discipline:review-loop`, incremental, at the end of each phase or sizeable feature.
+- **Standing permission:** agents run it on their own, up to 8 units per run, no usage stop, then run
+  the full gate. Given by the user on 2026-12-03, for everyone.
+- **Who answers review questions:** Wille Faler (sole maintainer and product owner).
+- **Units and lenses:** `.claude/review/units.json`; lenses follow `.agents/profile.json`. When you add
+  a directory, add it to a unit (the gate fails on uncovered files).
+- **Baseline:** the code as of 2026-12-03 is accepted as it was (shown as `baseline`, never as
+  reviewed); changes from then on are reviewed as diffs. Progress: `discipline review status`.

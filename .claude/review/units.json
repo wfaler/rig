@@ -1,0 +1,121 @@
+{
+  "_comment": "Review units for the review-loop workflow. The 'lenses' list is written by `discipline lenses apply` from .agents/profile.json; don't edit it by hand. Each unit is reviewed by the listed lenses; a (unit, lens) pair is re-reviewed only when its content hash changes. 'context' lists, per lens, files outside the unit whose changes also make that lens stale (e.g. the API contract for the contracts lens). Order = priority for never-reviewed units: put security-sensitive units first. Globs are fnmatch patterns on repo-relative paths ('*' matches within one path segment, '**' across segments). 'exclude' wins over 'include'. Every file under 'roots' must belong to exactly one unit (discipline check fails otherwise). Generated files and build output go in globalExclude; lockfiles do not: they belong to the dependencies unit, so a dependency change is reviewed.",
+  "lenses": [
+    "security",
+    "behaviour",
+    "tests",
+    "architecture",
+    "duplication",
+    "simplicity",
+    "supply-chain"
+  ],
+  "globalExclude": [
+    ".claude/review/**",
+    "**/*.png",
+    "**/*.svg",
+    "coverage.out",
+    "coverage.html"
+  ],
+  "roots": [
+    "internal/",
+    "cmd/",
+    "main.go",
+    "go.mod",
+    "go.sum",
+    ".github/",
+    "Makefile",
+    "mise.toml",
+    ".golangci.yml",
+    ".rig.yml"
+  ],
+  "units": [
+    {
+      "id": "docker",
+      "include": [
+        "internal/docker/**"
+      ],
+      "lenses": [
+        "security",
+        "behaviour",
+        "tests",
+        "architecture",
+        "duplication",
+        "simplicity"
+      ]
+    },
+    {
+      "id": "dockerfile",
+      "include": [
+        "internal/dockerfile/**"
+      ],
+      "lenses": [
+        "security",
+        "behaviour",
+        "tests",
+        "architecture",
+        "duplication",
+        "simplicity"
+      ]
+    },
+    {
+      "id": "config",
+      "include": [
+        "internal/config/**"
+      ],
+      "lenses": [
+        "security",
+        "behaviour",
+        "tests",
+        "architecture",
+        "duplication",
+        "simplicity"
+      ]
+    },
+    {
+      "id": "herdr",
+      "include": [
+        "internal/herdr/**"
+      ],
+      "lenses": [
+        "security",
+        "behaviour",
+        "tests",
+        "architecture",
+        "duplication",
+        "simplicity"
+      ]
+    },
+    {
+      "id": "cli",
+      "include": [
+        "cmd/**",
+        "main.go",
+        "internal/project/**"
+      ],
+      "lenses": [
+        "security",
+        "behaviour",
+        "tests",
+        "architecture",
+        "duplication",
+        "simplicity"
+      ]
+    },
+    {
+      "id": "dependencies",
+      "include": [
+        "go.mod",
+        "go.sum",
+        ".github/**",
+        "Makefile",
+        "mise.toml",
+        ".golangci.yml",
+        ".rig.yml"
+      ],
+      "lenses": [
+        "supply-chain",
+        "security"
+      ]
+    }
+  ]
+}

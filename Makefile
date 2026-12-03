@@ -1,4 +1,4 @@
-.PHONY: build test test-v test-integration clean install deps fmt lint coverage help
+.PHONY: build test test-v test-integration clean install deps fmt lint coverage help check fmt-check vuln discipline-check
 
 # Binary name
 BINARY := rig
@@ -13,6 +13,10 @@ GOVET := $(GOCMD) vet
 
 # Build flags
 LDFLAGS := -s -w
+
+# The discipline plugin's gate checks, pinned to the plugin version this repository was set up with
+DISCIPLINE_VERSION := 0.6.0
+DISCIPLINE := uvx --from "git+https://github.com/chaordic-io/discipline@v$(DISCIPLINE_VERSION)\#subdirectory=plugins/discipline" discipline
 
 # Default target
 all: build
@@ -57,7 +61,7 @@ vet:
 
 ## lint: Run golangci-lint
 lint:
-	@which golangci-lint > /dev/null || (echo "golangci-lint not installed. Run: go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest" && exit 1)
+	@which golangci-lint > /dev/null || (echo "golangci-lint not installed. Run: mise install (version pinned in mise.toml)" && exit 1)
 	golangci-lint run
 
 ## deps: Download dependencies
@@ -85,6 +89,26 @@ run: build
 ## docker-test: Test Docker connectivity
 docker-test:
 	@docker info > /dev/null 2>&1 && echo "Docker is running" || echo "Docker is not running"
+
+## check: The gate: format, vet, lint, module checksums, unit (race) and integration tests, vulnerabilities, discipline
+check: fmt-check vet lint
+	$(GOMOD) verify
+	$(GOTEST) -race ./...
+	$(GOTEST) -tags integration ./...
+	$(MAKE) vuln
+	$(MAKE) discipline-check
+
+## fmt-check: Fail if any Go file is not gofmt-formatted
+fmt-check:
+	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+
+## vuln: Scan for known vulnerabilities reachable from the code
+vuln:
+	govulncheck ./...
+
+## discipline-check: The discipline plugin's checks (review units, decisions, handover files)
+discipline-check:
+	$(DISCIPLINE) check
 
 ## help: Show this help message
 help:

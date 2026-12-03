@@ -54,5 +54,16 @@
       "WebFetch(domain:raw.githubusercontent.com)",
       "WebFetch(domain:herdr.dev)"
     ]
+  },
+  "extraKnownMarketplaces": {
+    "chaordic": {
+      "source": {
+        "source": "github",
+        "repo": "chaordic-io/discipline"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "discipline@chaordic": true
   }
 }

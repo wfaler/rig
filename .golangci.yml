@@ -1,0 +1,26 @@
+# golangci-lint v2. The linters CLAUDE.md requires ("Linting & Static Analysis").
+# gosimple is part of staticcheck in v2. Never weaken this to make code pass.
+version: "2"
+run:
+  # Lint the integration tests too.
+  build-tags:
+    - integration
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - unused
+    - ineffassign
+    - misspell
+    - gocritic
+    - revive
+    - nolintlint
+  settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+formatters:
+  enable:
+    - gofmt

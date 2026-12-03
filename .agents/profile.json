@@ -1,0 +1,25 @@
+{
+  "_comment": "The project profile: what kind of product this is. discipline lenses turns it into the review lenses (show / apply / check). Fill it from the bootstrap questions; allowed values are listed in discipline lenses. Re-run `discipline lenses apply` whenever it changes. 'specRules' is null, or switches on the gate check that every business rule in the spec is pinned by a test (see discipline spec-rules). 'ai' lists how the product uses models (rag, assistive, agentic; [] for none); with any mode, 'aiEvals' says where prompts and their eval sets live (see discipline ai-evals). 'decisionsElsewhere' lists folders of decisions recorded before discipline was adopted (e.g. [\"docs/adr\"]), which stay where they are and are searched too. 'overrides' turns a lens on or off by hand, with the reason. 'customLenses' adds the project's own lenses, {name: {checklist, why, secondOpinion?}}: create one with `discipline lenses new`.",
+  "discipline": "0.6.0",
+  "product": "Rig: a Go CLI that gives developers reproducible Docker/Podman development environments for AI-assisted coding, configured from one .rig.yml",
+  "kinds": [
+    "cli"
+  ],
+  "languages": [
+    "en"
+  ],
+  "interfaces": [],
+  "performance": "minor",
+  "data": "host credentials and env secrets passed into containers via .rig.yml; persisted AI tool auth state; Docker/Podman socket access (host-root equivalent)",
+  "specRules": null,
+  "ai": [],
+  "aiEvals": null,
+  "decisionsElsewhere": [
+    "docs/adr"
+  ],
+  "customLenses": {},
+  "overrides": {
+    "add": {},
+    "remove": {}
+  }
+}

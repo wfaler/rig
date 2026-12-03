@@ -1,1 +1,8 @@
 ubuntu.sh
+
+# discipline: per-run review-loop files (ledger, history and trees are committed); personal preferences
+.claude/review/run.json
+.claude/review/snapshot.index
+.claude/review/outcomes.tmp.json
+.claude/build/
+.agents/USER.local.md

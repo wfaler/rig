@@ -1,3 +1,11 @@
+---
+title: "Rig: extra mounts, declared MCP servers, persisted agent config"
+status: proposal
+date: 2026-12-03
+area: [config, docker]
+decisions: []
+---
+
 Rig: extra mounts, declared MCP servers, persisted agent config
 
 Task 1: Extra bind mounts (mounts:)

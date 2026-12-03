@@ -1,0 +1,20 @@
+{
+  "_comment": "This project's settings for the review-loop workflow; the workflow itself is generic. Every field is optional: a missing one uses the workflow's generic default. A worked example is in /discipline:stack (reference/examples/go-react-postgres.md). `gate` must be a runnable command: `discipline tasks built` runs it. `testGlobs` says which files are tests (fnmatch globs like units.json, such as **/test_* or src/**/*.spec.ts; left out, as here, the generic defaults apply: test_*, *_test.*, *.test.*, *.spec.*, tests/, test/, __tests__/, spec/, specs/). `build` sets the build loop: `concurrency` (tasks built at once; more than 1 builds in parallel worktrees) and `maxTasks` per run. `commits` is the commit policy for tools: `by` (user | agent: whether the build loop commits), `granularity` (task | proposal: per proposal means a branch per proposal, a commit per task on it, squash-merged) and `since` (the date this policy took effect; commits after it carry Task:/Proposal: trailers). `.agents/WORKING.md` says the same in words.",
+  "name": "rig",
+  "docs": "CLAUDE.md, docs/SPEC.md, docs/prd/ and docs/adr/",
+  "gate": "make check",
+  "fixGate": "`make lint` and `discipline check`",
+  "affectedTests": "the `_test.go` files of the packages you changed and of the packages importing them (`go test ./internal/<pkg>/...`); `-tags integration` ones when `internal/docker` changed",
+  "targetedChecks": "`go test -race ./<touched packages>/...` and `golangci-lint run ./<touched packages>/...`",
+  "scriptCheckable": "go.sum (check it through go.mod, `go mod verify`, `git diff` and targeted searches)",
+  "deltaFocus": "bugs or regressions introduced, new code without tests (or tests that don't assert the behaviour), and tests weakened or re-pinned to match the code without a spec change or decision behind it",
+  "build": {
+    "concurrency": 1,
+    "maxTasks": 8
+  },
+  "commits": {
+    "by": "agent",
+    "granularity": "task",
+    "since": "2026-12-03"
+  }
+}
