@@ -11,3 +11,4 @@ Earlier decisions, kept where they were recorded (`discipline decisions search` 
 | Date | Decision | Kind | Decided by | Area | |
 |---|---|---|---|---|---|
 | 2026-12-03 | [Working method set up with discipline 0.6.0](decisions/2026-12-03-working-method-set-up-with-discipline-0-6-0.md) | technical | together (Wille Faler) | quality-workflow |  |
+| 2026-12-03 | [Mounts, MCP servers and persisted agent state: design choices](decisions/2026-12-03-mounts-mcp-servers-and-persisted-agent-state-design-choices.md) | product | together (Wille Faler) | config, docker |  |

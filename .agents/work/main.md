@@ -2,7 +2,7 @@
 branch: main
 started: 2026-12-03
 who: Wille Faler
-roadmap: "discipline setup"
+roadmap: "1. Extra mounts, declared MCP servers, persisted agent config (proposal mounts)"
 owns: []
 ---
 
@@ -10,10 +10,9 @@ owns: []
 
 ## Continuation point (start here)
 
-Nothing in progress. `docs/proposals/mounts.md` was rewritten into a buildable proposal (2026-12-03):
-10 build steps, 5 questions (§Q) for the user. Next: the user answers §Q and sets `status: accepted`;
-then create the tasks from §6 (`discipline tasks new --proposal mounts ...` with the owns/depends
-columns) and run `/discipline:build-loop`.
+Proposal `mounts` accepted (2026-12-03); 10 tasks created. The build loop runs them in order
+(`/discipline:build-loop`); progress: `discipline tasks list`. If a run stopped, start it again: it
+resumes from the task states.
 
 ## In progress
 
@@ -21,7 +20,7 @@ columns) and run `/discipline:build-loop`.
 
 ## Goal of this branch
 
-The discipline setup (decision of 2026-12-03).
+STATUS roadmap item 1: build `docs/proposals/mounts.md`.
 
 ## State
 

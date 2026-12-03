@@ -1,9 +1,9 @@
 ---
 title: "Rig: extra mounts, declared MCP servers, persisted agent config"
-status: proposal             # proposal | accepted | building | built | dropped
+status: accepted             # proposal | accepted | building | built | dropped
 date: 2026-12-03
 area: [config, docker]
-decisions: []                # the docs/decisions/ files this proposal led to
+decisions: [docs/decisions/2026-12-03-mounts-mcp-servers-and-persisted-agent-state-design-choices.md]
 ---
 
 > Points marked *(convention)* are settled here without asking. The
@@ -316,5 +316,10 @@ step 5, and Codex's TOML config joins step 5.
    `persist:`.
 
 ## Q-a. Answers
+
+"take your recommendations." (user, 2026-12-03). So: Q1 (a) the new sections are left out of the
+image hash and only recreate the container; Q2 (a) Claude Code and Gemini CLI only, Codex later;
+Q3 (a) `mcp:` changes apply on the next `rig up` by recreating the container; Q4 (a) long form only;
+Q5 (a) no special handling of sensitive mount sources.
 
 ## Built

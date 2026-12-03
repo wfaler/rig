@@ -2,8 +2,10 @@
 
 ## Roadmap (in the user's order)
 
-1. **Extra mounts, declared MCP servers, persisted agent config** (proposal, not yet accepted):
-   `docs/proposals/mounts.md`.
+1. **Extra mounts, declared MCP servers, persisted agent config** (accepted 2026-12-03, building on
+   `main`): `docs/proposals/mounts.md`, 10 tasks in `docs/tasks/mounts/` (`discipline tasks list`);
+   decision docs/decisions/2026-12-03-mounts-mcp-servers-and-persisted-agent-state-design-choices.md.
+   The user's words: "take your recommendations." (2026-12-03).
 
 ## Branches in flight
 
