@@ -34,11 +34,18 @@ func (m *Mount) UnmarshalYAML(node *yaml.Node) error {
 }
 
 // checkMountKeys returns an error naming the first key of a mount entry that
-// is not source, target or mode. Keys brought in by a YAML merge (<<) are
-// checked too. A node that is not a mapping is left to the decoder to refuse.
+// is not source, target or mode.
 func checkMountKeys(node *yaml.Node) error {
+	return checkEntryKeys(node, mountKeys, "mounts entry", "source, target, mode")
+}
+
+// checkEntryKeys returns an error naming the first key of a mapping entry
+// that is not in allowed; what names the entry and expected lists the allowed
+// keys in the message. Keys brought in by a YAML merge (<<) are checked too.
+// A node that is not a mapping is left to the decoder to refuse.
+func checkEntryKeys(node *yaml.Node, allowed map[string]bool, what, expected string) error {
 	if node.Kind == yaml.AliasNode && node.Alias != nil {
-		return checkMountKeys(node.Alias)
+		return checkEntryKeys(node.Alias, allowed, what, expected)
 	}
 	if node.Kind != yaml.MappingNode {
 		return nil
@@ -46,30 +53,30 @@ func checkMountKeys(node *yaml.Node) error {
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		key, value := node.Content[i], node.Content[i+1]
 		if key.Value == "<<" && key.Tag == "!!merge" {
-			if err := checkMergedMountKeys(value); err != nil {
+			if err := checkMergedEntryKeys(value, allowed, what, expected); err != nil {
 				return err
 			}
 			continue
 		}
-		if !mountKeys[key.Value] {
-			return fmt.Errorf("line %d: mounts entry has unknown key %q (expected source, target, mode)", key.Line, key.Value)
+		if !allowed[key.Value] {
+			return fmt.Errorf("line %d: %s has unknown key %q (expected %s)", key.Line, what, key.Value, expected)
 		}
 	}
 	return nil
 }
 
-// checkMergedMountKeys checks the mapping, or sequence of mappings, a merge
-// key brings into a mount entry.
-func checkMergedMountKeys(value *yaml.Node) error {
+// checkMergedEntryKeys checks the mapping, or sequence of mappings, a merge
+// key brings into an entry.
+func checkMergedEntryKeys(value *yaml.Node, allowed map[string]bool, what, expected string) error {
 	if value.Kind == yaml.SequenceNode {
 		for _, item := range value.Content {
-			if err := checkMountKeys(item); err != nil {
+			if err := checkEntryKeys(item, allowed, what, expected); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	return checkMountKeys(value)
+	return checkEntryKeys(value, allowed, what, expected)
 }
 
 // Mount modes.

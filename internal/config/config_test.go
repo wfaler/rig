@@ -1126,3 +1126,262 @@ func TestParseMountsNeverPanics(t *testing.T) {
 		})
 	})
 }
+
+func TestParseWithMCP(t *testing.T) {
+	cfg, err := Parse([]byte(`
+mcp:
+  notes:
+    command: sometool
+    args: [mcp, --dir, /vault]
+    env:
+      SOMETOOL_LOG: info
+      API_TOKEN: ${HOST_API_TOKEN}
+    agents: [claude, gemini]
+  docs_2-x:
+    command: other
+`))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]MCPServer{
+		"notes": {
+			Command: "sometool",
+			Args:    []string{"mcp", "--dir", "/vault"},
+			Env:     map[string]string{"SOMETOOL_LOG": "info", "API_TOKEN": "${HOST_API_TOKEN}"},
+			Agents:  []string{"claude", "gemini"},
+		},
+		"docs_2-x": {Command: "other"},
+	}, cfg.MCP, "env values are kept as written until resolution")
+	require.NoError(t, cfg.Validate())
+	assert.Equal(t, []string{"claude", "gemini"}, cfg.MCP["docs_2-x"].GetAgents(), "agents default to every installed agent")
+	assert.Equal(t, []string{"claude", "gemini"}, cfg.MCP["notes"].GetAgents())
+}
+
+func TestParseRejectsUnknownMCPKeys(t *testing.T) {
+	tests := []struct {
+		name    string
+		yaml    string
+		wantErr string
+	}{
+		{"misspelt env", "mcp:\n  notes:\n    command: x\n    evn: {A: b}\n",
+			`line 4: mcp server has unknown key "evn" (expected command, args, env, agents)`},
+		{"misspelt agents via merge", "base: &b {agent: [claude]}\nmcp:\n  notes: {<<: *b, command: x}\n",
+			`unknown key "agent"`},
+		{"not a mapping", "mcp:\n  notes: sometool\n", "cannot unmarshal"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse([]byte(tt.yaml))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.wantErr)
+		})
+	}
+}
+
+func TestMCPValidation(t *testing.T) {
+	tests := []struct {
+		name    string
+		servers map[string]MCPServer
+		wantErr string // "" when valid
+	}{
+		{"no servers", nil, ""},
+		{"minimal", map[string]MCPServer{"a": {Command: "x"}}, ""},
+		{"one agent", map[string]MCPServer{"a": {Command: "x", Agents: []string{"gemini"}}}, ""},
+		{"name with letters digits _ and -", map[string]MCPServer{"Ab_9-z": {Command: "x"}}, ""},
+		{"name with a space", map[string]MCPServer{"my server": {Command: "x"}},
+			`mcp server "my server": name must contain only letters, digits, _ and -`},
+		{"name with a dot", map[string]MCPServer{"a.b": {Command: "x"}}, "name must contain only"},
+		{"name with a slash", map[string]MCPServer{"a/b": {Command: "x"}}, "name must contain only"},
+		{"empty name", map[string]MCPServer{"": {Command: "x"}}, "name must contain only"},
+		{"no command", map[string]MCPServer{"a": {Args: []string{"x"}}}, `mcp server "a": command is required`},
+		{"blank command", map[string]MCPServer{"a": {Command: "  "}}, "command is required"},
+		{"unknown agent", map[string]MCPServer{"a": {Command: "x", Agents: []string{"codex"}}},
+			`mcp server "a": unsupported agent "codex" (supported: claude, gemini)`},
+		{"agent in the wrong case", map[string]MCPServer{"a": {Command: "x", Agents: []string{"Claude"}}}, "unsupported agent"},
+		{"agent listed twice", map[string]MCPServer{"a": {Command: "x", Agents: []string{"claude", "claude"}}},
+			`agent "claude" is listed twice`},
+		{"empty agents list", map[string]MCPServer{"a": {Command: "x", Agents: []string{}}}, "agents cannot be empty"},
+		{"first error in name order", map[string]MCPServer{"b": {}, "a": {Command: "x", Agents: []string{"codex"}}},
+			`mcp server "a"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := (&Config{MCP: tt.servers}).Validate()
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.wantErr)
+		})
+	}
+}
+
+func TestParseRejectsEmptyMCPAgents(t *testing.T) {
+	cfg, err := Parse([]byte("mcp:\n  a:\n    command: x\n    agents: []\n"))
+	require.NoError(t, err)
+	require.Error(t, cfg.Validate())
+}
+
+// envFrom returns a lookupEnv over a fixed map.
+func envFrom(vars map[string]string) func(string) (string, bool) {
+	return func(name string) (string, bool) {
+		v, ok := vars[name]
+		return v, ok
+	}
+}
+
+func TestResolveMCP(t *testing.T) {
+	servers := map[string]MCPServer{
+		"notes": {
+			Command: "sometool",
+			Args:    []string{"mcp"},
+			Env: map[string]string{
+				"LOG":   "info",
+				"TOKEN": "${HOST_TOKEN}",
+				"MIXED": "Bearer ${HOST_TOKEN}/${EMPTY}!",
+				"BARE":  "pa$word $HOST_TOKEN",
+			},
+		},
+		"search": {Command: "s", Env: map[string]string{"KEY": "${MISSING_KEY}", "OTHER": "${ALSO_MISSING}"}, Agents: []string{"gemini"}},
+		"plain":  {Command: "p", Agents: []string{"claude"}},
+	}
+	env := envFrom(map[string]string{"HOST_TOKEN": "s3cret-value", "EMPTY": ""})
+	resolved, skipped, err := resolveMCP(servers, env)
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string]MCPServer{
+		"notes": {
+			Command: "sometool",
+			Args:    []string{"mcp"},
+			Env: map[string]string{
+				"LOG":   "info",
+				"TOKEN": "s3cret-value",
+				"MIXED": "Bearer s3cret-value/!",
+				"BARE":  "pa$word $HOST_TOKEN",
+			},
+			Agents: []string{"claude", "gemini"},
+		},
+		"plain": {Command: "p", Agents: []string{"claude"}},
+	}, resolved, "only the server with a missing variable is dropped; literals and bare $NAME are kept")
+
+	require.Len(t, skipped, 1)
+	assert.Equal(t,
+		`mcp server "search": environment variable ${ALSO_MISSING}, ${MISSING_KEY} is not set; the server is skipped`,
+		skipped[0].Error())
+	assert.Equal(t, "${MISSING_KEY}", servers["search"].Env["KEY"], "the config is not changed")
+}
+
+func TestResolveMCPNeverLeaksValues(t *testing.T) {
+	const secret = "hunter2-SECRET"
+	servers := map[string]MCPServer{
+		"a": {Command: "x", Env: map[string]string{"TOKEN": secret + "${NOPE}"}},
+		"b": {Command: "x", Env: map[string]string{"TOKEN": secret + "${unterminated"}},
+		"c": {Command: "x", Env: map[string]string{"TOKEN": secret + "${not a name}"}},
+		"d": {Command: "x", Env: map[string]string{"TOKEN": "${}" + secret}},
+	}
+	resolved, skipped, err := resolveMCP(servers, envFrom(map[string]string{"SET": secret}))
+	require.NoError(t, err)
+	assert.Empty(t, resolved)
+	require.Len(t, skipped, 4)
+	for _, e := range skipped {
+		assert.NotContains(t, e.Error(), secret)
+		assert.Contains(t, e.Error(), "the server is skipped")
+	}
+	assert.Contains(t, skipped[0].Error(), "${NOPE} is not set")
+	assert.Contains(t, skipped[1].Error(), `mcp server "b": env TOKEN: malformed variable reference`)
+	assert.Contains(t, skipped[2].Error(), "env TOKEN: malformed variable reference")
+	assert.Contains(t, skipped[3].Error(), "env TOKEN: malformed variable reference")
+}
+
+func TestResolveMCPRefusesInvalidServers(t *testing.T) {
+	resolved, skipped, err := resolveMCP(map[string]MCPServer{
+		"ok":  {Command: "x"},
+		"bad": {Command: "x", Agents: []string{"codex"}},
+	}, envFrom(nil))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `mcp server "bad"`)
+	assert.Nil(t, resolved)
+	assert.Nil(t, skipped)
+}
+
+func TestResolveMCPEmpty(t *testing.T) {
+	resolved, skipped, err := (&Config{}).ResolveMCP()
+	require.NoError(t, err)
+	assert.Empty(t, resolved)
+	assert.Empty(t, skipped)
+}
+
+func TestResolveMCPUsesHostEnvironment(t *testing.T) {
+	t.Setenv("RIG_TEST_MCP_TOKEN", "from-host")
+	cfg := &Config{MCP: map[string]MCPServer{"a": {Command: "x", Env: map[string]string{"T": "${RIG_TEST_MCP_TOKEN}"}}}}
+	resolved, skipped, err := cfg.ResolveMCP()
+	require.NoError(t, err)
+	assert.Empty(t, skipped)
+	assert.Equal(t, "from-host", resolved["a"].Env["T"])
+}
+
+// TestResolveMCPProperties: every server is either resolved or skipped (never
+// both), a resolved server's env has no unexpanded ${ when the host values
+// have none, and no error contains an env or host value.
+func TestResolveMCPProperties(t *testing.T) {
+	varName := rapid.SampledFrom([]string{"A", "B", "C", "D"})
+	valuePart := rapid.OneOf(
+		rapid.StringMatching(`[a-z $}{]{0,6}`),
+		rapid.Custom(func(rt *rapid.T) string { return "${" + varName.Draw(rt, "ref") + "}" }),
+		rapid.SampledFrom([]string{"${", "${}", "$A", "${a-b}", "$${A}"}),
+	)
+	rapid.Check(t, func(rt *rapid.T) {
+		host := map[string]string{}
+		for _, n := range []string{"A", "B", "C", "D"} {
+			if rapid.Bool().Draw(rt, "set "+n) {
+				host[n] = "HOSTVAL" + rapid.StringMatching(`[a-z$]{0,4}`).Draw(rt, "value "+n)
+			}
+		}
+		servers := map[string]MCPServer{}
+		for i := range rapid.IntRange(0, 4).Draw(rt, "servers") {
+			env := map[string]string{}
+			for j := range rapid.IntRange(0, 3).Draw(rt, "env") {
+				parts := rapid.SliceOfN(valuePart, 0, 4).Draw(rt, "parts")
+				env[string(rune('K'+j))] = "LIT" + strings.Join(parts, "")
+			}
+			servers[string(rune('a'+i))] = MCPServer{Command: "x", Env: env}
+		}
+		resolved, skipped, err := resolveMCP(servers, envFrom(host))
+		require.NoError(rt, err)
+		assert.Equal(rt, len(servers), len(resolved)+len(skipped))
+		for name, s := range resolved {
+			assert.Len(rt, s.Env, len(servers[name].Env))
+			for _, v := range s.Env {
+				assert.NotContains(rt, v, "${")
+			}
+		}
+		for _, e := range skipped {
+			assert.NotContains(rt, e.Error(), "HOSTVAL")
+			assert.NotContains(rt, e.Error(), "LIT")
+		}
+	})
+}
+
+// TestParseMCPNeverPanics feeds arbitrary YAML under mcp: to Parse, Validate
+// and resolution.
+func TestParseMCPNeverPanics(t *testing.T) {
+	scalar := rapid.OneOf(
+		rapid.String(),
+		rapid.SampledFrom([]string{"${X}", "${", "[claude]", "[", "{", "- a", "null", "1", ": :", "&a", "*a", "!!int", "codex"}),
+	)
+	rapid.Check(t, func(rt *rapid.T) {
+		lines := rapid.SliceOfN(rapid.Custom(func(rt *rapid.T) string {
+			indent := strings.Repeat(" ", rapid.IntRange(0, 6).Draw(rt, "indent"))
+			key := rapid.SampledFrom([]string{"notes: ", "command: ", "args: ", "env: ", "agents: ", "  X: ", "- ", "a b: ", ""}).Draw(rt, "key")
+			return indent + key + scalar.Draw(rt, "value")
+		}), 0, 8).Draw(rt, "lines")
+		doc := "mcp:\n" + strings.Join(lines, "\n")
+		assert.NotPanics(rt, func() {
+			cfg, err := Parse([]byte(doc))
+			if err != nil {
+				return
+			}
+			_ = cfg.Validate()
+			_, _, _ = resolveMCP(cfg.MCP, envFrom(map[string]string{"X": "v"}))
+		})
+	})
+}

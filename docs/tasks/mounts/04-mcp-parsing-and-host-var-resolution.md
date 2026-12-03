@@ -1,13 +1,18 @@
 ---
 title: 'mcp: parsing and HOST_VAR resolution'
 proposal: docs/proposals/mounts.md
-status: ready                # draft | ready | building | built | blocked | dropped
+status: built                # draft | ready | building | built | blocked | dropped
 owns: [internal/config/]     # the paths this task changes; nobody else edits them meanwhile
 depends-on: [mounts/02]      # task ids (<proposal>/<NN>) that must be done first
 exclusive: no                # yes: runs alone (renames across the code, dependency upgrades)
 spec: [3.2 MCP servers]      # the docs/SPEC.md section(s)
 acceptance: [internal/config/config_test.go] # the tests or spec rules that show it works
 tracker:                     # the issue in the team's tracker, if any (e.g. LIN-412)
+started: '2026-12-03T11:46:34.275Z'
+base: 2880844bad0466fdffe2c1edda7d77dcde5161f0
+built: '2026-12-03T11:54:05.982Z'
+units: [config]
+blocked-by:
 ---
 
 ## Brief
@@ -24,3 +29,13 @@ Build step 4, design §3.3 "Parsing". Add `MCP map[string]MCPServer` (`command`,
 
 <!-- Filled in while building: conventions taken without asking, and each assumption made where the
 spec was silent (its item in docs/assumptions/), so they can be confirmed or changed. -->
+
+- `internal/config/mcp.go`: `MCPServer`, `MCPAgents`, validation (in `Config.Validate`), and
+  `Config.ResolveMCP()` / `resolveMCP(servers, lookupEnv)` returning `(resolved, skipped []error, err)`.
+  The unknown-key check of `mounts.go` is generalised (`checkEntryKeys`) and shared.
+- Convention: skipped-server errors are sorted by server name and end in "; the server is skipped";
+  the first validation error is reported in server-name order.
+- Assumptions (docs/assumptions/mounts.md, listed by the workflow): unknown keys in a server entry are
+  refused; a duplicate agent and an explicit `agents: []` are errors; a variable set to "" resolves to
+  ""; only `${NAME}` is expanded (a bare `$NAME` is literal); a malformed `${` reference skips the server
+  like an unset variable.

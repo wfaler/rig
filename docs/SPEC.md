@@ -146,6 +146,58 @@ mounts:
   (`TestRecreateReasonsMounts`), `internal/docker/container_integration_test.go` (`TestMount*`, real
   engine).
 
+### 3.2 MCP servers
+
+#### Parsing and validation
+
+```yaml
+mcp:
+  notes:                              # server name
+    command: sometool                 # required
+    args: [mcp, --dir, /vault]
+    env:
+      SOMETOOL_LOG: info              # literal value
+      API_TOKEN: ${HOST_API_TOKEN}    # resolved from the host environment at rig up
+    agents: [claude, gemini]          # optional; default: every installed agent
+```
+
+- `mcp:` maps a server name to `command`, `args`, `env` and `agents` (`Config.MCP`, parsed by
+  `config.Parse`). Any other key in a server entry is a parse error naming the line and the key:
+  `line 4: mcp server has unknown key "evn" (expected command, args, env, agents)`; keys brought in by
+  a YAML merge are checked too. (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md)
+- `Config.Validate` checks every server, in name order, and reports the first error as
+  `mcp server "<name>": <reason>`:
+  - the name must match `^[a-zA-Z0-9_-]+$`: "name must contain only letters, digits, _ and -";
+  - `command` must not be empty or blank: "command is required";
+  - each of `agents` must be `claude` or `gemini` (the agents the image installs; case-sensitive):
+    `unsupported agent "codex" (supported: claude, gemini)`; an agent listed twice is an error; an
+    explicit empty list (`agents: []`) is an error (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md). When `agents` is left out the server is set up in
+    `claude` and `gemini`.
+  Validation never looks at `env` values.
+
+#### Resolution
+
+- `Config.ResolveMCP()` (called at `rig up`, separately from parsing) validates the servers (a failure
+  is returned as an error and nothing is resolved), then resolves each server's `env` values:
+  - every `${NAME}`, where NAME matches `[A-Za-z_][A-Za-z0-9_]*`, is replaced by the host variable's
+    value; a variable set to the empty string becomes "" (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md);
+  - every other character is kept as written, a bare `$NAME` included (`pa$word` stays `pa$word`) (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md);
+    expansion is a single pass, so a host value is never expanded again;
+  - a `${` with no closing `}`, or whose contents are not a variable name (`${}`, `${a-b}`), is an
+    error naming the env key: `env TOKEN: malformed variable reference (...)`, and skips the server like an
+    unset variable (assumed 2026-12-03, not confirmed; docs/assumptions/mounts.md).
+- A server whose env names an unset variable, or has a malformed reference, is **skipped**: it is left
+  out of the resolved set and an error is returned for it, naming the server and every unset variable
+  (sorted): `mcp server "search": environment variable ${ALSO_MISSING}, ${MISSING_KEY} is not set; the
+  server is skipped`. The other servers are resolved as usual, so `rig up` prints the error as a
+  warning and continues. Skipped-server errors are sorted by server name.
+- A resolved server has `agents` filled in (default `claude`, `gemini`); the config is not changed.
+- Env values (literal or resolved) never appear in an error message or a log.
+- Example: host `HOST_TOKEN=s3cret`, `EMPTY=` (set, empty); `Bearer ${HOST_TOKEN}/${EMPTY}!` →
+  `Bearer s3cret/!`; `${MISSING}` with `MISSING` unset → that server skipped.
+- Tests: `internal/config/config_test.go` (`TestParseWithMCP`, `TestParseRejectsUnknownMCPKeys`,
+  `TestMCPValidation`, `TestResolveMCP*`, `TestParseMCPNeverPanics`).
+
 ## 4. Architecture
 
 See the layout in `CLAUDE.md` and the [Rig PRD](prd/rig-product-requirements.md) "Core Capabilities".

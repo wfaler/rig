@@ -119,4 +119,36 @@ Reference: /discipline:working, "Deciding, assuming, asking". -->
   - [ ] Check only GOOS == linux
   - [ ] Other:
 
+- [ ] **A18. Is an unknown key in an mcp server entry (e.g. a misspelt `evn` or `agent`) refused?** — built (task mounts/04 · /workspace/internal/config/mcp.go (MCPServer.UnmarshalYAML); docs/SPEC.md 3.2 line 167)
+  The spec doesn't say. If it were ignored, a misspelt env would be dropped and a misspelt agents would quietly default to both agents.
+  - [x] Refused at parse time, naming the line and key, like mounts entries _(recommended, built)_
+  - [ ] Ignored, as yaml.v3 does by default
+  - [ ] Other:
+
+- [ ] **A19. Are a duplicate agent and an explicit empty `agents: []` errors?** — built (task mounts/04 · /workspace/internal/config/mcp.go validateMCPServer; docs/SPEC.md 3.2 line 174)
+  The brief only says agents is optional and each entry must be claude or gemini.
+  - [x] Both are validation errors; leave `agents` out to get every agent _(recommended, built)_
+  - [ ] Duplicates are merged and an empty list means the default (both agents)
+  - [ ] An empty list means no agents (the server is declared but not set up)
+  - [ ] Other:
+
+- [ ] **A20. Is a host variable that is set but empty treated as missing in mcp env values?** — built (task mounts/04 · /workspace/internal/config/mcp.go expandBracedVars; docs/SPEC.md 3.2 line 183)
+  The brief says 'missing'. An empty env value can be legitimate, unlike an empty mount source.
+  - [x] No: it resolves to "" and the server is kept _(recommended, built)_
+  - [ ] Yes: the server is skipped, as mounts do for an empty variable (A4)
+  - [ ] Other:
+
+- [ ] **A21. Is a bare `$NAME` in an mcp env value expanded, or only `${NAME}`?** — built (task mounts/04 · /workspace/internal/config/mcp.go expandBracedVars; docs/SPEC.md 3.2 line 184)
+  The brief says `${VAR}` and 'literal values are kept'. Env values are often secrets that contain `$`. This differs from mounts (A5).
+  - [x] Only `${NAME}`; a bare `$` is kept as written (`pa$word` stays) _(recommended, built)_
+  - [ ] Both forms, using os.Expand as `env:` and mounts (A5) do
+  - [ ] Other:
+
+- [ ] **A22. What happens to a malformed reference (`${` with no `}`, `${}`, `${a-b}`) in an mcp env value?** — built (task mounts/04 · /workspace/internal/config/mcp.go expandBracedVars/resolveMCPEnv; docs/SPEC.md 3.2 line 188)
+  The brief requires that a resolved env never contains an unexpanded `${`. Skipping matches how missing variables are handled.
+  - [x] An error naming the server and env key; the server is skipped like an unset variable _(recommended, built)_
+  - [ ] Kept as literal text
+  - [ ] The whole config fails validation
+  - [ ] Other:
+
 ## Settled

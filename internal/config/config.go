@@ -24,6 +24,7 @@ type Config struct {
 	Neovim         *NeovimConfig             `yaml:"neovim"`
 	Shell          string                    `yaml:"shell"`  // bash (default), zsh, fish
 	Mounts         []Mount                   `yaml:"mounts"` // extra bind mounts (long form only)
+	MCP            map[string]MCPServer      `yaml:"mcp"`    // MCP servers by name, set up in the agents
 }
 
 // SupportedShells lists valid shell options
@@ -360,7 +361,12 @@ func (c *Config) Validate() error {
 	}
 
 	// Validate mount modes and targets (sources are expanded and checked later)
-	return validateMounts(c.Mounts)
+	if err := validateMounts(c.Mounts); err != nil {
+		return err
+	}
+
+	// Validate MCP server names, commands and agents (env is resolved later)
+	return validateMCP(c.MCP)
 }
 
 // HasLanguage checks if a specific language is configured
